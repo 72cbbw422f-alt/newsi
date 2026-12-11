@@ -278,24 +278,38 @@ final class FeedStore: ObservableObject {
 
     private func merge(_ incoming: [NewsArticle]) {
         var existing: [String: NewsArticle] = [:]
-        for article in articles { existing[article.id] = article }
+        var legacyIDsBySourceAndLink: [String: String] = [:]
+        for article in articles {
+            existing[article.id] = article
+            let legacyKey = Self.articleIdentityKey(source: article.source, link: article.link)
+            legacyIDsBySourceAndLink[legacyKey] = article.id
+        }
+
         for item in incoming {
-            if let old = existing[item.id] {
+            let legacyKey = Self.articleIdentityKey(source: item.source, link: item.link)
+            let matchingID = existing[item.id] != nil ? item.id : legacyIDsBySourceAndLink[legacyKey]
+            if let matchingID, let old = existing.removeValue(forKey: matchingID) {
                 existing[item.id] = NewsArticle(
-                    id: old.id, title: item.title, summary: item.summary,
+                    id: item.id, title: item.title, summary: item.summary,
                     link: item.link, source: item.source, publishedAt: item.publishedAt,
                     imageURL: item.imageURL ?? old.imageURL,
                     isRead: old.isRead, isSaved: old.isSaved
                 )
+                legacyIDsBySourceAndLink[legacyKey] = item.id
             } else {
                 existing[item.id] = item
             }
         }
+
         let sortedArticles = existing.values.sorted { $0.publishedAt > $1.publishedAt }
         let savedArticles = sortedArticles.filter(\.isSaved)
         let recentArticles = Array(sortedArticles.filter { !$0.isSaved }.prefix(articleLimit))
         articles = (savedArticles + recentArticles).sorted { $0.publishedAt > $1.publishedAt }
         rebuildSearchIndex()
+    }
+
+    private static func articleIdentityKey(source: String, link: URL) -> String {
+        "\(source.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current))|\(link.absoluteString)"
     }
 
     private func load() {
