@@ -546,7 +546,6 @@ private final class RSSParser: NSObject, XMLParserDelegate {
             .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
     }
 }
-}
 
 private struct OPMLFeed {
     let title: String
