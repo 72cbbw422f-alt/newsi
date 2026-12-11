@@ -28,10 +28,12 @@ Newsi is an improved, deliberately uncomplicated alternative to Reeder. The firs
 ## Technical direction
 
 - Native iOS app using SwiftUI.
-- Local persistence first; no mandatory account or paid backend.
+- Local persistence first; subscriptions and article metadata are stored as atomic JSON files in Application Support, with migration from the earlier UserDefaults store and a fallback if file writes fail.
+- No mandatory account or paid backend.
 - RSS/Atom parsing with resilient handling of malformed feeds and missing images.
 - Keep network work off the main thread and make feed refresh incremental.
-- Cache article metadata and images responsibly.
+- Keep the article cache bounded and avoid storing large article bodies.
+- Keep image loading lazy and avoid unnecessary work while scrolling.
 - Design storage so sync can be added later without making it a requirement for the first release.
 
 ## Non-goals for the first release
