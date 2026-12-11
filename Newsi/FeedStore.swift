@@ -380,8 +380,12 @@ private final class OPMLParser: NSObject, XMLParserDelegate {
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributes: [String: String] = [:]) {
         guard elementName.lowercased() == "outline" else { return }
-        let title = attributes["title"] ?? attributes["text"] ?? ""
-        let xmlURL = attributes["xmlUrl"] ?? attributes["xmlurl"] ?? attributes["url"]
+        let titleAttribute = attribute("title", in: attributes)
+        let textAttribute = attribute("text", in: attributes)
+        let title = [titleAttribute, textAttribute]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty } ?? ""
+        let xmlURL = attribute("xmlUrl", in: attributes) ?? attribute("url", in: attributes)
 
         if let xmlURL, !xmlURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             feeds.append(OPMLFeed(
@@ -407,6 +411,10 @@ private final class OPMLParser: NSObject, XMLParserDelegate {
         if wasFolder, !folderStack.isEmpty {
             folderStack.removeLast()
         }
+    }
+
+    private func attribute(_ name: String, in attributes: [String: String]) -> String? {
+        attributes.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
     }
 
     func parser(_ parser: XMLParser, validationErrorOccurred validationError: Error) {
