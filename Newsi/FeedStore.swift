@@ -85,42 +85,51 @@ final class FeedStore: ObservableObject {
         update(article) { $0.isSaved.toggle() }
     }
 
+    private var refreshRequested = false
+
     func refresh() async {
-        guard !isRefreshing else { return }
-        let enabledFeeds = feeds.filter(\.isEnabled)
-        guard !enabledFeeds.isEmpty else { return }
+        if isRefreshing {
+            refreshRequested = true
+            return
+        }
 
         isRefreshing = true
         defer { isRefreshing = false }
 
-        var refreshedArticles: [NewsArticle] = []
-        await withTaskGroup(of: [NewsArticle].self) { group in
-            let maximumConcurrentRequests = 6
-            var nextFeedIndex = 0
+        repeat {
+            refreshRequested = false
+            let enabledFeeds = feeds.filter(\.isEnabled)
+            guard !enabledFeeds.isEmpty else { break }
 
-            for _ in 0..<min(maximumConcurrentRequests, enabledFeeds.count) {
-                let feed = enabledFeeds[nextFeedIndex]
-                nextFeedIndex += 1
-                group.addTask {
-                    await Self.loadArticles(from: feed)
-                }
-            }
+            var refreshedArticles: [NewsArticle] = []
+            await withTaskGroup(of: [NewsArticle].self) { group in
+                let maximumConcurrentRequests = 6
+                var nextFeedIndex = 0
 
-            while let incomingArticles = await group.next() {
-                refreshedArticles.append(contentsOf: incomingArticles)
-                if nextFeedIndex < enabledFeeds.count {
+                for _ in 0..<min(maximumConcurrentRequests, enabledFeeds.count) {
                     let feed = enabledFeeds[nextFeedIndex]
                     nextFeedIndex += 1
                     group.addTask {
                         await Self.loadArticles(from: feed)
                     }
                 }
-            }
-        }
 
-        merge(refreshedArticles)
-        lastUpdated = Date()
-        saveArticles()
+                while let incomingArticles = await group.next() {
+                    refreshedArticles.append(contentsOf: incomingArticles)
+                    if nextFeedIndex < enabledFeeds.count {
+                        let feed = enabledFeeds[nextFeedIndex]
+                        nextFeedIndex += 1
+                        group.addTask {
+                            await Self.loadArticles(from: feed)
+                        }
+                    }
+                }
+            }
+
+            merge(refreshedArticles)
+            lastUpdated = Date()
+            saveArticles()
+        } while refreshRequested
     }
 
     private static func loadArticles(from feed: NewsFeed) async -> [NewsArticle] {
@@ -319,8 +328,10 @@ private final class RSSParser: NSObject, XMLParserDelegate {
         let summary = current["content:encoded"] ?? current["content"] ?? current["description"] ?? current["summary"] ?? ""
         let imageString = current["image"] ?? Self.imageFromHTML(summary)
         let image = imageString.flatMap { URL(string: $0, relativeTo: feedURL)?.absoluteURL }
-        let stableID = current["guid"] ?? current["id"] ?? link.absoluteString
-        let scopedID = "\(feedURL?.host ?? source)|\(stableID.trimmingCharacters(in: .whitespacesAndNewlines))"
+        let stableID = (current["guid"] ?? current["id"] ?? link.absoluteString)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let feedNamespace = feedURL.map { FeedStore.normalizedFeedURL($0) } ?? source
+        let scopedID = "\(feedNamespace)|\(stableID)"
 
         items.append(NewsArticle(
             id: scopedID, title: title, summary: summary, link: link,
@@ -333,10 +344,21 @@ private final class RSSParser: NSObject, XMLParserDelegate {
         let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
         let iso = ISO8601DateFormatter()
         if let date = iso.date(from: text) { return date }
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = iso.date(from: text) { return date }
+
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        for format in ["EEE, dd MMM yyyy HH:mm:ss Z", "EEE, dd MMM yyyy HH:mm Z", "yyyy-MM-dd'T'HH:mm:ssZ"] {
+        for format in [
+            "EEE, dd MMM yyyy HH:mm:ss Z",
+            "EEE, d MMM yyyy HH:mm:ss Z",
+            "EEE, dd MMM yyyy HH:mm:ss zzz",
+            "EEE, d MMM yyyy HH:mm:ss zzz",
+            "EEE, dd MMM yyyy HH:mm Z",
+            "EEE, d MMM yyyy HH:mm Z",
+            "yyyy-MM-dd'T'HH:mm:ssZ"
+        ] {
             formatter.dateFormat = format
             if let date = formatter.date(from: text) { return date }
         }
