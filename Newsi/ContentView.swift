@@ -82,21 +82,22 @@ struct ContentView: View {
     }
 
     private var articleList: some View {
-        ScrollView {
+        let articles = visibleArticles
+        return ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text(selection == "Sparat" ? "Läs senare" : "Senaste nytt")
                         .font(.system(size: 23, weight: .bold, design: .rounded))
                     Spacer()
-                    Text("\(visibleArticles.count) artiklar")
+                    Text("\(articles.count) artiklar")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 .padding(.top, 8)
-                ForEach(visibleArticles) { article in
+                ForEach(articles) { article in
                     ArticleCard(article: article)
                 }
-                if visibleArticles.isEmpty {
+                if articles.isEmpty {
                     ContentUnavailableView(
                         selection == "Sparat" ? "Inget sparat ännu" : "Ditt flöde är tomt",
                         systemImage: "newspaper",
