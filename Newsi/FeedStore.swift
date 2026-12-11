@@ -430,11 +430,21 @@ private final class RSSParser: NSObject, XMLParserDelegate {
                let link = URL(string: rawLink, relativeTo: feedURL)?.absoluteURL,
                ["http", "https"].contains(link.scheme?.lowercased() ?? ""),
                link.host != nil {
-                let dateText = current["pubdate"] ?? current["published"] ?? current["updated"] ?? ""
+                let dateText = [current["pubdate"], current["published"], current["updated"], current["date"]]
+                    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .first { !$0.isEmpty } ?? ""
                 let date = Self.parseDate(dateText) ?? Date.distantPast
-                let summary = current["content:encoded"] ?? current["content"] ?? current["description"] ?? current["summary"] ?? ""
-                let imageString = current["image"] ?? Self.imageFromHTML(summary)
-                let image = imageString.flatMap { URL(string: $0, relativeTo: feedURL)?.absoluteURL }
+                let summary = [current["content:encoded"], current["content"], current["description"], current["summary"]]
+                    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .first { !$0.isEmpty } ?? ""
+                let imageString = [current["image"], Self.imageFromHTML(summary)]
+                    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .first { !$0.isEmpty }
+                let image = imageString
+                    .flatMap { URL(string: $0, relativeTo: feedURL)?.absoluteURL }
+                    .flatMap { url in
+                        ["http", "https"].contains(url.scheme?.lowercased() ?? "") && url.host != nil ? url : nil
+                    }
                 let suppliedID = [current["guid"], current["id"]]
                     .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
                     .first { !$0.isEmpty }
