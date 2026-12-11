@@ -12,7 +12,7 @@ Newsi is an improved, deliberately uncomplicated alternative to Reeder. The firs
 - High-contrast, comfortable typography and generous spacing.
 - Restrained blue accent color.
 - Editorial article cards with clear headlines, source, date and image when available.
-- Optional dark appearance.
+- Dark appearance is planned; the current MVP uses the light reading theme.
 - Native-feeling SwiftUI interactions and smooth scrolling.
 
 ## MVP
