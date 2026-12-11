@@ -494,6 +494,7 @@ private final class OPMLParser: NSObject, XMLParserDelegate {
     private var folderStack: [String] = []
     private var outlineIsFolder: [Bool] = []
     private var invalid = 0
+    private var rootElement = ""
     private var hasOPMLRoot = false
 
     static func parse(data: Data) throws -> (feeds: [OPMLFeed], invalid: Int) {
@@ -514,11 +515,12 @@ private final class OPMLParser: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
-        if elementName.lowercased() == "opml" {
-            hasOPMLRoot = true
-            return
+        let name = (qName ?? elementName).lowercased()
+        if rootElement.isEmpty {
+            rootElement = name
+            hasOPMLRoot = name == "opml"
         }
-        guard elementName.lowercased() == "outline" else { return }
+        guard name == "outline" else { return }
         let titleAttribute = attribute("title", in: attributeDict)
         let textAttribute = attribute("text", in: attributeDict)
         let title = [titleAttribute, textAttribute]
