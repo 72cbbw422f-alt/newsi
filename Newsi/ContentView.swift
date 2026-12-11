@@ -535,6 +535,16 @@ private struct AddFeedView: View {
     @State private var url = ""
     @State private var category = "Nyheter"
 
+    private var canAddFeed: Bool {
+        let cleanedURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let components = URLComponents(string: cleanedURL),
+              let scheme = components.scheme?.lowercased(),
+              ["http", "https"].contains(scheme),
+              let host = components.host,
+              !host.isEmpty else { return false }
+        return !store.hasFeed(urlString: cleanedURL)
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -552,14 +562,12 @@ private struct AddFeedView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Lägg till") {
-                        let alreadyExists = store.hasFeed(urlString: url)
-                        store.addFeed(title: title, urlString: url, category: category)
+                        let cleanedURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
+                        store.addFeed(title: title, urlString: cleanedURL, category: category)
                         dismiss()
-                        if !alreadyExists, store.hasFeed(urlString: url) {
-                            Task { await store.refresh() }
-                        }
+                        Task { await store.refresh() }
                     }
-                    .disabled(URL(string: url)?.scheme?.lowercased() != "https" && URL(string: url)?.scheme?.lowercased() != "http")
+                    .disabled(!canAddFeed)
                 }
             }
         }
