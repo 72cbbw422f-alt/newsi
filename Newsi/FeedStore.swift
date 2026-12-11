@@ -463,7 +463,7 @@ private final class RSSParser: NSObject, XMLParserDelegate {
                let link = URL(string: rawLink, relativeTo: feedURL)?.absoluteURL,
                ["http", "https"].contains(link.scheme?.lowercased() ?? ""),
                link.host != nil {
-                let dateText = [current["pubdate"], current["published"], current["updated"], current["date"]]
+                let dateText = [current["pubdate"], current["published"], current["updated"], current["dc:date"], current["date"]]
                     .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
                     .first { !$0.isEmpty } ?? ""
                 let date = Self.parseDate(dateText) ?? Date.distantPast
