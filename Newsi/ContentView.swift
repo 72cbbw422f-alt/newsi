@@ -189,6 +189,8 @@ private struct CachedArticleImage: View {
             return
         }
 
+        // A reused LazyVStack cell must not keep showing the previous article's image.
+        image = nil
         guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
 
         var request = URLRequest(url: url)
