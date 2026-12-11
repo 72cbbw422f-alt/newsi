@@ -293,25 +293,38 @@ final class FeedStore: ObservableObject {
             let linkKey = Self.articleLinkKey(item.link)
             let exactMatch = existing[item.id] != nil
             let sameSourceMatch = legacyIDsBySourceAndLink[legacyKey]
-            let matchingID = exactMatch ? item.id : (sameSourceMatch ?? idsByArticleLink[linkKey])
+                .flatMap { existing[$0] == nil ? nil : $0 }
+            let syndicatedMatch = idsByArticleLink[linkKey]
+                .flatMap { existing[$0] == nil ? nil : $0 }
+            let matchingID = exactMatch ? item.id : (sameSourceMatch ?? syndicatedMatch)
 
             // The same article can be syndicated into several feeds. Keep one
             // copy instead of showing duplicate cards in the combined timeline.
-            if !exactMatch, sameSourceMatch == nil, idsByArticleLink[linkKey] != nil {
+            if !exactMatch, sameSourceMatch == nil, syndicatedMatch != nil {
                 continue
             }
 
             if let matchingID, let old = existing.removeValue(forKey: matchingID) {
-                let migratedID = exactMatch || sameSourceMatch != nil ? item.id : old.id
+                let oldLegacyKey = Self.articleIdentityKey(source: old.source, link: old.link)
+                let oldLinkKey = Self.articleLinkKey(old.link)
+                if legacyIDsBySourceAndLink[oldLegacyKey] == matchingID {
+                    legacyIDsBySourceAndLink.removeValue(forKey: oldLegacyKey)
+                }
+                if idsByArticleLink[oldLinkKey] == matchingID {
+                    idsByArticleLink.removeValue(forKey: oldLinkKey)
+                }
+
+                let isSyndicatedMatch = !exactMatch && sameSourceMatch == nil
                 let merged = NewsArticle(
-                    id: migratedID, title: item.title, summary: item.summary,
-                    link: item.link, source: sameSourceMatch == nil && !exactMatch ? old.source : item.source,
+                    id: isSyndicatedMatch ? old.id : item.id,
+                    title: item.title, summary: item.summary,
+                    link: item.link, source: isSyndicatedMatch ? old.source : item.source,
                     publishedAt: item.publishedAt, imageURL: item.imageURL ?? old.imageURL,
                     isRead: old.isRead, isSaved: old.isSaved
                 )
-                existing[migratedID] = merged
-                legacyIDsBySourceAndLink[legacyKey] = migratedID
-                idsByArticleLink[linkKey] = migratedID
+                existing[merged.id] = merged
+                legacyIDsBySourceAndLink[legacyKey] = merged.id
+                idsByArticleLink[linkKey] = merged.id
             } else {
                 existing[item.id] = item
                 legacyIDsBySourceAndLink[legacyKey] = item.id
