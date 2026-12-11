@@ -5,6 +5,7 @@ import ImageIO
 
 struct ContentView: View {
     @EnvironmentObject private var store: FeedStore
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selection = "För dig"
     @State private var searchText = ""
 
@@ -35,7 +36,11 @@ struct ContentView: View {
             }
         }
         .task {
-            if store.articles.isEmpty { await store.refresh() }
+            await store.refresh()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, !store.isRefreshing else { return }
+            Task { await store.refreshIfStale() }
         }
     }
 
