@@ -429,7 +429,10 @@ private final class RSSParser: NSObject, XMLParserDelegate {
         if insideItem && name == "link" {
             if let href = attributeDict["href"] {
                 let rel = attributeDict["rel"]?.lowercased() ?? "alternate"
-                if rel == "alternate" || current["link"] == nil {
+                // Enclosure links point to media files, not to the article page.
+                // Keep alternate links when present, and only use another non-enclosure
+                // relation as a fallback when the feed provides no article link.
+                if rel != "enclosure" && (rel == "alternate" || current["link"] == nil) {
                     current["link"] = href
                     linkAttributeDepths.insert(elementStack.count - 1)
                 }
