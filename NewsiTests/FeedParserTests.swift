@@ -294,8 +294,8 @@ final class FeedParserTests: XCTestCase {
     func testOPMLImportSkipsExistingURLsAndPersistsNewFeeds() throws {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsiOPMLImportTests-\\(identifier)", isDirectory: true)
-        let defaults = UserDefaults(suiteName: "NewsiOPMLImportTests.\\(identifier)")!
+            .appendingPathComponent("NewsiOPMLImportTests-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiOPMLImportTests.\(identifier)")!
         let store = FeedStore(storageDirectory: directory, defaults: defaults)
         store.addFeed(
             title: "Existing source",
