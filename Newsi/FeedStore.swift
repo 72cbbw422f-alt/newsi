@@ -330,7 +330,7 @@ private struct OPMLFeed {
 private final class OPMLParser: NSObject, XMLParserDelegate {
     private var feeds: [OPMLFeed] = []
     private var folderStack: [String] = []
-    private var outlineDepth = 0
+    private var outlineIsFolder: [Bool] = []
     private var invalid = 0
     private var parseError: Error?
 
@@ -350,7 +350,6 @@ private final class OPMLParser: NSObject, XMLParserDelegate {
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributes: [String: String] = [:]) {
         guard elementName.lowercased() == "outline" else { return }
-        outlineDepth += 1
         let title = attributes["title"] ?? attributes["text"] ?? ""
         let xmlURL = attributes["xmlUrl"] ?? attributes["xmlurl"] ?? attributes["url"]
 
@@ -360,17 +359,22 @@ private final class OPMLParser: NSObject, XMLParserDelegate {
                 url: xmlURL,
                 category: folderStack.joined(separator: " / ")
             ))
-        } else if !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            folderStack.append(title)
+            outlineIsFolder.append(false)
+        } else {
+            let folderName = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !folderName.isEmpty {
+                folderStack.append(folderName)
+                outlineIsFolder.append(true)
+            } else {
+                outlineIsFolder.append(false)
+            }
         }
     }
 
     func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
         guard elementName.lowercased() == "outline" else { return }
-        if outlineDepth > 0 { outlineDepth -= 1 }
-        // A feed outline is not pushed onto the folder stack; folder outlines are.
-        let expectedFolderDepth = folderStack.count
-        if expectedFolderDepth >= outlineDepth + 1, !folderStack.isEmpty {
+        guard let wasFolder = outlineIsFolder.popLast() else { return }
+        if wasFolder, !folderStack.isEmpty {
             folderStack.removeLast()
         }
     }
