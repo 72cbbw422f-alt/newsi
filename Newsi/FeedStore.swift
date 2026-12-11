@@ -104,7 +104,7 @@ final class FeedStore: ObservableObject {
         var updated: [String: String] = [:]
         updated.reserveCapacity(articles.count)
         for article in articles {
-            updated[article.id] = "\\(article.title) \\(article.source) \\(article.plainSummary)"
+            updated[article.id] = "\(article.title) \(article.source) \(article.plainSummary)"
                 .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
         }
         searchIndex = updated
