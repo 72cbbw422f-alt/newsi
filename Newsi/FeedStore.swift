@@ -95,14 +95,26 @@ final class FeedStore: ObservableObject {
 
         var refreshedArticles: [NewsArticle] = []
         await withTaskGroup(of: [NewsArticle].self) { group in
-            for feed in enabledFeeds {
+            let maximumConcurrentRequests = 6
+            var nextFeedIndex = 0
+
+            for _ in 0..<min(maximumConcurrentRequests, enabledFeeds.count) {
+                let feed = enabledFeeds[nextFeedIndex]
+                nextFeedIndex += 1
                 group.addTask {
                     await Self.loadArticles(from: feed)
                 }
             }
 
-            for await incomingArticles in group {
+            while let incomingArticles = await group.next() {
                 refreshedArticles.append(contentsOf: incomingArticles)
+                if nextFeedIndex < enabledFeeds.count {
+                    let feed = enabledFeeds[nextFeedIndex]
+                    nextFeedIndex += 1
+                    group.addTask {
+                        await Self.loadArticles(from: feed)
+                    }
+                }
             }
         }
 
