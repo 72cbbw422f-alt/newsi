@@ -93,6 +93,7 @@ final class FeedStore: ObservableObject {
         isRefreshing = true
         defer { isRefreshing = false }
 
+        var refreshedArticles: [NewsArticle] = []
         await withTaskGroup(of: [NewsArticle].self) { group in
             for feed in enabledFeeds {
                 group.addTask {
@@ -101,10 +102,11 @@ final class FeedStore: ObservableObject {
             }
 
             for await incomingArticles in group {
-                merge(incomingArticles)
+                refreshedArticles.append(contentsOf: incomingArticles)
             }
         }
 
+        merge(refreshedArticles)
         lastUpdated = Date()
         saveArticles()
     }
@@ -127,7 +129,8 @@ final class FeedStore: ObservableObject {
         let cleaned = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: cleaned),
               ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
-              feeds.allSatisfy({ $0.url.absoluteString != url.absoluteString }) else { return }
+              url.host != nil,
+              !hasFeed(url: url) else { return }
         feeds.append(NewsFeed(title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? (url.host ?? "Nyhetskälla") : title.trimmingCharacters(in: .whitespacesAndNewlines), url: url, category: category))
         saveFeeds()
     }
@@ -167,11 +170,29 @@ final class FeedStore: ObservableObject {
         return OPMLImportResult(imported: imported, duplicates: duplicates, invalid: invalid)
     }
 
+    func hasFeed(urlString: String) -> Bool {
+        guard let url = URL(string: urlString) else { return false }
+        return hasFeed(url: url)
+    }
+
+    private func hasFeed(url: URL) -> Bool {
+        let key = Self.normalizedFeedURL(url)
+        return feeds.contains { Self.normalizedFeedURL($0.url) == key }
+    }
+
     private static func normalizedFeedURL(_ url: URL) -> String {
-        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        components?.fragment = nil
-        let normalized = components?.string ?? url.absoluteString
-        return normalized.trimmingCharacters(in: CharacterSet(charactersIn: "/")).lowercased()
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return url.absoluteString
+        }
+        components.scheme = components.scheme?.lowercased()
+        components.host = components.host?.lowercased()
+        components.fragment = nil
+        if components.path.count > 1 {
+            while components.path.hasSuffix("/") {
+                components.path.removeLast()
+            }
+        }
+        return components.string ?? url.absoluteString
     }
 
     func setFeed(_ feed: NewsFeed, enabled: Bool) {
@@ -240,7 +261,7 @@ private final class RSSParser: NSObject, XMLParserDelegate {
         let parser = XMLParser(data: data)
         parser.delegate = delegate
         parser.shouldResolveExternalEntities = false
-        _ = parser.parse()
+        guard parser.parse() else { return [] }
         return delegate.items
     }
 
@@ -332,7 +353,6 @@ private final class OPMLParser: NSObject, XMLParserDelegate {
     private var folderStack: [String] = []
     private var outlineIsFolder: [Bool] = []
     private var invalid = 0
-    private var parseError: Error?
 
     static func parse(data: Data) throws -> (feeds: [OPMLFeed], invalid: Int) {
         let delegate = OPMLParser()
