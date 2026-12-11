@@ -81,25 +81,40 @@ final class FeedStore: ObservableObject {
 
     func refresh() async {
         guard !isRefreshing else { return }
+        let enabledFeeds = feeds.filter(\.isEnabled)
+        guard !enabledFeeds.isEmpty else { return }
+
         isRefreshing = true
         defer { isRefreshing = false }
 
-        for feed in feeds where feed.isEnabled {
-            do {
-                var request = URLRequest(url: feed.url)
-                request.timeoutInterval = 15
-                request.setValue("Newsi/1.0 (RSS reader)", forHTTPHeaderField: "User-Agent")
-                let (data, response) = try await URLSession.shared.data(for: request)
-                guard let http = response as? HTTPURLResponse,
-                      (200..<300).contains(http.statusCode) else { continue }
-                merge(RSSParser.parse(data: data, source: feed.title, feedURL: feed.url))
-            } catch {
-                continue
+        await withTaskGroup(of: [NewsArticle].self) { group in
+            for feed in enabledFeeds {
+                group.addTask {
+                    await Self.loadArticles(from: feed)
+                }
+            }
+
+            for await incomingArticles in group {
+                merge(incomingArticles)
             }
         }
 
         lastUpdated = Date()
         saveArticles()
+    }
+
+    private static func loadArticles(from feed: NewsFeed) async -> [NewsArticle] {
+        do {
+            var request = URLRequest(url: feed.url)
+            request.timeoutInterval = 15
+            request.setValue("Newsi/1.0 (RSS reader)", forHTTPHeaderField: "User-Agent")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse,
+                  (200..<300).contains(http.statusCode) else { return [] }
+            return RSSParser.parse(data: data, source: feed.title, feedURL: feed.url)
+        } catch {
+            return []
+        }
     }
 
     func addFeed(title: String, urlString: String, category: String) {
