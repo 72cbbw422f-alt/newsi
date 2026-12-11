@@ -208,7 +208,7 @@ private struct SourcesView: View {
                         }
                         Spacer()
                         Toggle("Aktiv", isOn: Binding(get: { feed.isEnabled }, set: { value in
-                            if let index = store.feeds.firstIndex(of: feed) { store.feeds[index].isEnabled = value }
+                            store.setFeed(feed, enabled: value)
                         }))
                         .labelsHidden()
                     }
