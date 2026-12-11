@@ -214,7 +214,7 @@ final class FeedStore: ObservableObject {
         return feeds.contains { Self.normalizedFeedURL($0.url) == key }
     }
 
-    fileprivate static func normalizedFeedURL(_ url: URL) -> String {
+    nonisolated fileprivate static func normalizedFeedURL(_ url: URL) -> String {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             return url.absoluteString
         }
@@ -448,14 +448,14 @@ private final class OPMLParser: NSObject, XMLParserDelegate {
         return (delegate.feeds, delegate.invalid)
     }
 
-    func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributes: [String: String] = [:]) {
+    func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
         guard elementName.lowercased() == "outline" else { return }
-        let titleAttribute = attribute("title", in: attributes)
-        let textAttribute = attribute("text", in: attributes)
+        let titleAttribute = attribute("title", in: attributeDict)
+        let textAttribute = attribute("text", in: attributeDict)
         let title = [titleAttribute, textAttribute]
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .first { !$0.isEmpty } ?? ""
-        let xmlURL = attribute("xmlUrl", in: attributes) ?? attribute("url", in: attributes)
+        let xmlURL = attribute("xmlUrl", in: attributeDict) ?? attribute("url", in: attributeDict)
 
         if let xmlURL, !xmlURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             feeds.append(OPMLFeed(
