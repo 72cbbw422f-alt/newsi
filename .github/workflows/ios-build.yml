@@ -22,7 +22,26 @@ jobs:
         run: xcodebuild -version
 
       - name: Install iOS Simulator runtime
-        run: xcodebuild -downloadPlatform iOS
+        shell: bash
+        run: |
+          set -euo pipefail
+          if xcrun simctl list runtimes | grep -q "iOS"; then
+            echo "An iOS Simulator runtime is already installed."
+            exit 0
+          fi
+
+          for attempt in 1 2 3; do
+            echo "Downloading iOS Simulator runtime (attempt ${attempt}/3)..."
+            if xcodebuild -downloadPlatform iOS; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              sleep 30
+            fi
+          done
+
+          echo "Unable to install the iOS Simulator runtime after three attempts."
+          exit 1
 
       - name: Run unit tests
         run: |
