@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
+import ImageIO
 
 struct ContentView: View {
     @EnvironmentObject private var store: FeedStore
@@ -175,9 +176,17 @@ private struct CachedArticleImage: View {
             guard !Task.isCancelled,
                   let http = response as? HTTPURLResponse,
                   (200..<300).contains(http.statusCode),
-                  let decoded = UIImage(data: data) else { return }
+                  let source = CGImageSourceCreateWithData(data as CFData, nil) else { return }
 
-            ArticleImageCache.images.setObject(decoded, forKey: url as NSURL, cost: data.count)
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 1200
+            ]
+            guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return }
+            let decoded = UIImage(cgImage: thumbnail)
+            let memoryCost = thumbnail.bytesPerRow * thumbnail.height
+            ArticleImageCache.images.setObject(decoded, forKey: url as NSURL, cost: memoryCost)
             image = decoded
         } catch {
             // Keep the neutral placeholder; a later appearance can retry.
