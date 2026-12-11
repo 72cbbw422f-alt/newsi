@@ -105,11 +105,17 @@ struct ContentView: View {
                     ArticleCard(article: article)
                 }
                 if articles.isEmpty {
-                    ContentUnavailableView(
-                        selection == "Sparat" ? "Inget sparat ännu" : "Ditt flöde är tomt",
-                        systemImage: "newspaper",
-                        description: Text("Lägg till nyhetskällor eller uppdatera flödet för att komma igång.")
-                    )
+                    Group {
+                        if !searchText.isEmpty {
+                            ContentUnavailableView.search(text: searchText)
+                        } else {
+                            ContentUnavailableView(
+                                selection == "Sparat" ? "Inget sparat ännu" : "Ditt flöde är tomt",
+                                systemImage: "newspaper",
+                                description: Text("Lägg till nyhetskällor eller uppdatera flödet för att komma igång.")
+                            )
+                        }
+                    }
                     .padding(.top, 50)
                 }
             }
