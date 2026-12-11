@@ -411,7 +411,9 @@ private struct RecommendedFeedRow: View {
     }
 
     private func addSource() {
+        guard !store.hasFeed(urlString: source.url) else { return }
         store.addFeed(title: source.name, urlString: source.url, category: source.category)
+        Task { await store.refresh() }
     }
 }
 
@@ -517,8 +519,12 @@ private struct AddFeedView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Lägg till") {
+                        let alreadyExists = store.hasFeed(urlString: url)
                         store.addFeed(title: title, urlString: url, category: category)
                         dismiss()
+                        if !alreadyExists, store.hasFeed(urlString: url) {
+                            Task { await store.refresh() }
+                        }
                     }
                     .disabled(URL(string: url)?.scheme?.lowercased() != "https" && URL(string: url)?.scheme?.lowercased() != "http")
                 }
