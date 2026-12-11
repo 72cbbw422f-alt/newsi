@@ -395,8 +395,16 @@ private final class RSSParser: NSObject, XMLParserDelegate {
             insideItem = true
             current = [:]
         }
-        if insideItem && ["media:content", "media:thumbnail", "enclosure"].contains(name) {
-            if let url = attributeDict["url"] ?? attributeDict["href"] { current["image"] = url }
+        if insideItem && name == "media:thumbnail" {
+            if let url = attributeDict["url"] ?? attributeDict["href"] {
+                current["image"] = url
+            }
+        }
+        if insideItem && (name == "media:content" || name == "enclosure") {
+            if let url = attributeDict["url"] ?? attributeDict["href"],
+               Self.isImageAttachment(url, type: attributeDict["type"], medium: attributeDict["medium"]) {
+                current["image"] = url
+            }
         }
         if insideItem && name == "link" {
             if let href = attributeDict["href"] {
@@ -490,6 +498,15 @@ private final class RSSParser: NSObject, XMLParserDelegate {
             if let date = formatter.date(from: text) { return date }
         }
         return nil
+    }
+
+    private static func isImageAttachment(_ rawURL: String, type: String?, medium: String?) -> Bool {
+        if medium?.lowercased() == "image" || type?.lowercased().hasPrefix("image/") == true {
+            return true
+        }
+        guard let components = URLComponents(string: rawURL),
+              let pathExtension = components.url?.pathExtension.lowercased() else { return false }
+        return ["avif", "gif", "jpeg", "jpg", "png", "webp", "heic"].contains(pathExtension)
     }
 
     private static func imageFromHTML(_ html: String) -> String? {
