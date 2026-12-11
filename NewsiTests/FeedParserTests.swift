@@ -124,6 +124,66 @@ final class FeedParserTests: XCTestCase {
         XCTAssertEqual(articles?.first?.imageURL?.absoluteString, "https://example.com/photo.jpg")
     }
 
+    func testHTMLImageUsesRealSrcInsteadOfLazyDataSrc() {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <rss version="2.0">
+          <channel>
+            <item>
+              <title>Image story</title>
+              <link>https://example.com/image-story</link>
+              <description><![CDATA[<img data-src="https://example.com/lazy.jpg" src="https://example.com/real.jpg">]]></description>
+            </item>
+          </channel>
+        </rss>
+        """
+
+        let articles = RSSParser.parse(data: Data(xml.utf8), source: "Example", feedURL: feedURL)
+
+        XCTAssertEqual(articles?.count, 1)
+        XCTAssertEqual(articles?.first?.imageURL?.absoluteString, "https://example.com/real.jpg")
+    }
+
+    func testHTMLDataSrcWithoutSrcIsNotUsedAsArticleImage() {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <rss version="2.0">
+          <channel>
+            <item>
+              <title>Lazy image story</title>
+              <link>https://example.com/lazy-image-story</link>
+              <description><![CDATA[<img data-src="https://example.com/lazy.jpg">]]></description>
+            </item>
+          </channel>
+        </rss>
+        """
+
+        let articles = RSSParser.parse(data: Data(xml.utf8), source: "Example", feedURL: feedURL)
+
+        XCTAssertEqual(articles?.count, 1)
+        XCTAssertNil(articles?.first?.imageURL)
+    }
+
+    func testHTMLRelativeImageURLResolvesAgainstFeedURL() {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <rss version="2.0">
+          <channel>
+            <item>
+              <title>Relative image story</title>
+              <link>https://example.com/relative-image-story</link>
+              <description><![CDATA[<img src="/images/story.jpg">]]></description>
+            </item>
+          </channel>
+        </rss>
+        """
+
+        let articles = RSSParser.parse(data: Data(xml.utf8), source: "Example", feedURL: feedURL)
+
+        XCTAssertEqual(articles?.count, 1)
+        XCTAssertEqual(articles?.first?.imageURL?.absoluteString, "https://example.com/images/story.jpg")
+    }
+
     func testSameGuidFromDifferentFeedsGetsSeparateArticleIDs() {
         let xml = """
         <?xml version="1.0" encoding="utf-8"?>
