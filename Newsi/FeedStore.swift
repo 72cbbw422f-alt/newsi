@@ -135,7 +135,8 @@ final class FeedStore: ObservableObject {
             guard !enabledFeeds.isEmpty else { break }
 
             var refreshedArticles: [NewsArticle] = []
-            await withTaskGroup(of: [NewsArticle].self) { group in
+            var successfulFeeds = 0
+            await withTaskGroup(of: [NewsArticle]?.self) { group in
                 let maximumConcurrentRequests = 6
                 var nextFeedIndex = 0
 
@@ -147,8 +148,11 @@ final class FeedStore: ObservableObject {
                     }
                 }
 
-                while let incomingArticles = await group.next() {
-                    refreshedArticles.append(contentsOf: incomingArticles)
+                while let result = await group.next() {
+                    if let incomingArticles = result {
+                        successfulFeeds += 1
+                        refreshedArticles.append(contentsOf: incomingArticles)
+                    }
                     if nextFeedIndex < enabledFeeds.count {
                         let feed = enabledFeeds[nextFeedIndex]
                         nextFeedIndex += 1
@@ -159,23 +163,26 @@ final class FeedStore: ObservableObject {
                 }
             }
 
-            merge(refreshedArticles)
-            lastUpdated = Date()
-            saveArticles()
+            if successfulFeeds > 0 {
+                merge(refreshedArticles)
+                lastUpdated = Date()
+                saveArticles()
+            }
         } while refreshRequested
     }
 
-    private static func loadArticles(from feed: NewsFeed) async -> [NewsArticle] {
+    private static func loadArticles(from feed: NewsFeed) async -> [NewsArticle]? {
         do {
             var request = URLRequest(url: feed.url)
             request.timeoutInterval = 15
             request.setValue("Newsi/1.0 (RSS reader)", forHTTPHeaderField: "User-Agent")
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse,
-                  (200..<300).contains(http.statusCode) else { return [] }
+                  (200..<300).contains(http.statusCode),
+                  !data.isEmpty else { return nil }
             return RSSParser.parse(data: data, source: feed.title, feedURL: feed.url)
         } catch {
-            return []
+            return nil
         }
     }
 
@@ -358,20 +365,25 @@ private final class RSSParser: NSObject, XMLParserDelegate {
     private var insideItem = false
     private var source = ""
     private var feedURL: URL?
+    private var rootElement = ""
 
-    static func parse(data: Data, source: String, feedURL: URL) -> [NewsArticle] {
+    static func parse(data: Data, source: String, feedURL: URL) -> [NewsArticle]? {
         let delegate = RSSParser()
         delegate.source = source
         delegate.feedURL = feedURL
         let parser = XMLParser(data: data)
         parser.delegate = delegate
         parser.shouldResolveExternalEntities = false
-        guard parser.parse() else { return [] }
+        guard parser.parse(),
+              ["rss", "feed", "rdf:rdf", "rdf"].contains(delegate.rootElement) else { return nil }
         return delegate.items
     }
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
         currentElement = (qName ?? elementName).lowercased()
+        if rootElement.isEmpty {
+            rootElement = currentElement
+        }
         if currentElement == "item" || currentElement == "entry" {
             insideItem = true
             current = [:]
