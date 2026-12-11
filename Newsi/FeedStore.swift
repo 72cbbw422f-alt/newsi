@@ -28,6 +28,12 @@ struct NewsArticle: Identifiable, Codable, Hashable {
     }
 }
 
+struct OPMLImportResult {
+    let imported: Int
+    let duplicates: Int
+    let invalid: Int
+}
+
 struct NewsFeed: Identifiable, Codable, Hashable {
     let id: UUID
     var title: String
@@ -124,6 +130,48 @@ final class FeedStore: ObservableObject {
               feeds.allSatisfy({ $0.url.absoluteString != url.absoluteString }) else { return }
         feeds.append(NewsFeed(title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? (url.host ?? "Nyhetskälla") : title.trimmingCharacters(in: .whitespacesAndNewlines), url: url, category: category))
         saveFeeds()
+    }
+
+    func importOPML(data: Data) throws -> OPMLImportResult {
+        let parsed = try OPMLParser.parse(data: data)
+        var knownURLs = Set(feeds.map { Self.normalizedFeedURL($0.url) })
+        var imported = 0
+        var duplicates = 0
+        var invalid = parsed.invalid
+
+        for item in parsed.feeds {
+            guard let url = URL(string: item.url),
+                  let scheme = url.scheme?.lowercased(),
+                  ["http", "https"].contains(scheme),
+                  url.host != nil else {
+                invalid += 1
+                continue
+            }
+
+            let key = Self.normalizedFeedURL(url)
+            guard knownURLs.insert(key).inserted else {
+                duplicates += 1
+                continue
+            }
+
+            let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            feeds.append(NewsFeed(
+                title: title.isEmpty ? (url.host ?? "Nyhetskälla") : title,
+                url: url,
+                category: item.category.isEmpty ? "Importerade" : item.category
+            ))
+            imported += 1
+        }
+
+        if imported > 0 { saveFeeds() }
+        return OPMLImportResult(imported: imported, duplicates: duplicates, invalid: invalid)
+    }
+
+    private static func normalizedFeedURL(_ url: URL) -> String {
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.fragment = nil
+        let normalized = components?.string ?? url.absoluteString
+        return normalized.trimmingCharacters(in: CharacterSet(charactersIn: "/")).lowercased()
     }
 
     func setFeed(_ feed: NewsFeed, enabled: Bool) {
@@ -270,5 +318,64 @@ private final class RSSParser: NSObject, XMLParserDelegate {
         let pattern = "src=[\"']([^\"']+)[\"']"
         guard let capture = tag.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else { return nil }
         return String(tag[capture]).replacingOccurrences(of: "src=", with: "").trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+    }
+}
+
+private struct OPMLFeed {
+    let title: String
+    let url: String
+    let category: String
+}
+
+private final class OPMLParser: NSObject, XMLParserDelegate {
+    private var feeds: [OPMLFeed] = []
+    private var folderStack: [String] = []
+    private var outlineDepth = 0
+    private var invalid = 0
+    private var parseError: Error?
+
+    static func parse(data: Data) throws -> (feeds: [OPMLFeed], invalid: Int) {
+        let delegate = OPMLParser()
+        let parser = XMLParser(data: data)
+        parser.delegate = delegate
+        parser.shouldResolveExternalEntities = false
+        guard parser.parse() else {
+            throw parser.parserError ?? NSError(domain: "Newsi.OPML", code: 1, userInfo: [NSLocalizedDescriptionKey: "OPML-filen kunde inte läsas."])
+        }
+        guard !delegate.feeds.isEmpty || delegate.invalid > 0 else {
+            throw NSError(domain: "Newsi.OPML", code: 2, userInfo: [NSLocalizedDescriptionKey: "Filen innehåller inga RSS-flöden."])
+        }
+        return (delegate.feeds, delegate.invalid)
+    }
+
+    func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributes: [String: String] = [:]) {
+        guard elementName.lowercased() == "outline" else { return }
+        outlineDepth += 1
+        let title = attributes["title"] ?? attributes["text"] ?? ""
+        let xmlURL = attributes["xmlUrl"] ?? attributes["xmlurl"] ?? attributes["url"]
+
+        if let xmlURL, !xmlURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            feeds.append(OPMLFeed(
+                title: title,
+                url: xmlURL,
+                category: folderStack.joined(separator: " / ")
+            ))
+        } else if !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            folderStack.append(title)
+        }
+    }
+
+    func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
+        guard elementName.lowercased() == "outline" else { return }
+        if outlineDepth > 0 { outlineDepth -= 1 }
+        // A feed outline is not pushed onto the folder stack; folder outlines are.
+        let expectedFolderDepth = folderStack.count
+        if expectedFolderDepth >= outlineDepth + 1, !folderStack.isEmpty {
+            folderStack.removeLast()
+        }
+    }
+
+    func parser(_ parser: XMLParser, validationErrorOccurred validationError: Error) {
+        invalid += 1
     }
 }
