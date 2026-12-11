@@ -410,8 +410,8 @@ final class FeedParserTests: XCTestCase {
     func testLegacyUserDefaultsDataMigratesToApplicationSupportFiles() throws {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsiMigrationTests-\\(identifier)", isDirectory: true)
-        let defaults = UserDefaults(suiteName: "NewsiMigrationTests.\\(identifier)")!
+            .appendingPathComponent("NewsiMigrationTests-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiMigrationTests.\(identifier)")!
 
         let legacyFeed = NewsFeed(
             title: "Legacy source",
