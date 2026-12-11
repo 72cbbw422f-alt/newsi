@@ -23,6 +23,29 @@ final class FeedParserTests: XCTestCase {
         XCTAssertEqual(articles?.count, 1)
         XCTAssertEqual(articles?.first?.link.absoluteString, "https://example.com/story")
         XCTAssertEqual(articles?.first?.title, "Atom story")
+        let expectedDate = ISO8601DateFormatter().date(from: "2026-12-11T10:00:00Z")
+        XCTAssertEqual(articles?.first?.publishedAt, expectedDate)
+    }
+
+    func testRSSPubDateParsesRFC822Timezone() {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <rss version="2.0">
+          <channel>
+            <item>
+              <title>Timezone story</title>
+              <link>https://example.com/timezone</link>
+              <pubDate>Wed, 02 Oct 2002 13:00:00 -0500</pubDate>
+            </item>
+          </channel>
+        </rss>
+        """
+
+        let articles = RSSParser.parse(data: Data(xml.utf8), source: "Example", feedURL: feedURL)
+        let expectedDate = ISO8601DateFormatter().date(from: "2002-10-02T18:00:00Z")
+
+        XCTAssertEqual(articles?.count, 1)
+        XCTAssertEqual(articles?.first?.publishedAt, expectedDate)
     }
 
     func testRSSNestedDescriptionRetainsReadableText() {
