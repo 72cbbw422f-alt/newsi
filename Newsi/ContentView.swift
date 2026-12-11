@@ -170,7 +170,8 @@ private struct DiscoverView: View {
                     .font(.system(size: 25, weight: .bold, design: .rounded))
                 Text("Hitta källor som passar dina intressen.")
                     .foregroundStyle(.secondary)
-                ForEach(categories, id: \.0) { item in
+                ForEach(categories.indices, id: \.self) { index in
+                    let item = categories[index]
                     HStack(spacing: 14) {
                         Image(systemName: item.1)
                             .font(.system(size: 22))
