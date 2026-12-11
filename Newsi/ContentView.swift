@@ -409,6 +409,9 @@ private struct SourcesView: View {
                 let data = try Data(contentsOf: url)
                 let summary = try store.importOPML(data: data)
                 importMessage = "Importerade: \(summary.imported)\nRedan fanns: \(summary.duplicates)\nKunde inte läsas: \(summary.invalid)"
+                if summary.imported > 0 {
+                    Task { await store.refresh() }
+                }
             } catch {
                 importMessage = "Importen misslyckades: \(error.localizedDescription)"
             }
