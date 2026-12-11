@@ -343,6 +343,9 @@ final class FeedParserTests: XCTestCase {
             urlString: "https://example.com/persistence.xml",
             category: "Test"
         )
+        if let source = firstStore.feeds.first(where: { $0.url.host == "example.com" && $0.category == "Test" }) {
+            firstStore.setFeed(source, enabled: false)
+        }
 
         let article = NewsArticle(
             id: "persistence-feed|article-1",
@@ -354,14 +357,17 @@ final class FeedParserTests: XCTestCase {
             imageURL: nil
         )
         firstStore.merge([article])
+        firstStore.markRead(article)
         firstStore.toggleSaved(article)
 
         let relaunchedStore = FeedStore(storageDirectory: directory, defaults: defaults)
 
         XCTAssertTrue(relaunchedStore.hasFeed(urlString: "https://example.com/persistence.xml"))
+        XCTAssertEqual(relaunchedStore.feeds.first(where: { $0.url.absoluteString == "https://example.com/persistence.xml" })?.isEnabled, false)
         XCTAssertEqual(relaunchedStore.savedArticles.count, 1)
         XCTAssertEqual(relaunchedStore.savedArticles.first?.title, "Persistent headline")
         XCTAssertTrue(relaunchedStore.savedArticles.first?.isSaved == true)
+        XCTAssertTrue(relaunchedStore.savedArticles.first?.isRead == true)
     }
 
 
