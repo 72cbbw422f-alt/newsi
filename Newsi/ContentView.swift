@@ -10,7 +10,11 @@ struct ContentView: View {
     private var visibleArticles: [NewsArticle] {
         let base = selection == "Sparat" ? store.savedArticles : store.articles
         guard !searchText.isEmpty else { return base }
-        return base.filter { $0.title.localizedCaseInsensitiveContains(searchText) || $0.source.localizedCaseInsensitiveContains(searchText) }
+        return base.filter {
+            $0.title.localizedCaseInsensitiveContains(searchText) ||
+            $0.source.localizedCaseInsensitiveContains(searchText) ||
+            $0.plainSummary.localizedCaseInsensitiveContains(searchText)
+        }
     }
 
     var body: some View {
@@ -27,6 +31,9 @@ struct ContentView: View {
             }
             .background(Color(red: 0.97, green: 0.97, blue: 0.95))
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: NewsArticle.self) { article in
+                ArticleReaderView(article: article)
+            }
         }
         .task {
             if store.articles.isEmpty { await store.refresh() }
@@ -44,12 +51,17 @@ struct ContentView: View {
                 Button {
                     Task { await store.refresh() }
                 } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(10)
-                        .background(.white, in: Circle())
+                    if store.isRefreshing {
+                        ProgressView().tint(.secondary).padding(10)
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(10)
+                            .background(.white, in: Circle())
+                    }
                 }
+                .disabled(store.isRefreshing)
                 .accessibilityLabel("Uppdatera nyheter")
             }
             HStack(spacing: 8) {
@@ -88,8 +100,12 @@ struct ContentView: View {
                     ArticleCard(article: article)
                 }
                 if visibleArticles.isEmpty {
-                    ContentUnavailableView(selection == "Sparat" ? "Inget sparat ännu" : "Ditt flöde är tomt", systemImage: "newspaper", description: Text("Lägg till nyhetskällor eller uppdatera flödet för att komma igång."))
-                        .padding(.top, 50)
+                    ContentUnavailableView(
+                        selection == "Sparat" ? "Inget sparat ännu" : "Ditt flöde är tomt",
+                        systemImage: "newspaper",
+                        description: Text("Lägg till nyhetskällor eller uppdatera flödet för att komma igång.")
+                    )
+                    .padding(.top, 50)
                 }
             }
             .padding(.horizontal, 18)
@@ -106,45 +122,61 @@ private struct ArticleCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            if let imageURL = article.imageURL {
-                AsyncImage(url: imageURL) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFill()
-                    } else {
-                        Rectangle().fill(Color.gray.opacity(0.10))
-                            .overlay(Image(systemName: "newspaper").foregroundStyle(.tertiary))
+            NavigationLink(value: article) {
+                VStack(alignment: .leading, spacing: 11) {
+                    if let imageURL = article.imageURL {
+                        AsyncImage(url: imageURL) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFill()
+                            } else {
+                                Rectangle().fill(Color.gray.opacity(0.10))
+                                    .overlay(Image(systemName: "newspaper").foregroundStyle(.tertiary))
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 180)
+                        .clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: 13))
+                    }
+                    HStack(spacing: 7) {
+                        Text(article.source.uppercased())
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(0.8)
+                            .foregroundStyle(Color(red: 0.20, green: 0.40, blue: 0.61))
+                        Text("·")
+                        Text(article.publishedAt, style: .relative)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        if article.isRead {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    Text(article.title)
+                        .font(.system(size: 19, weight: .bold, design: .serif))
+                        .foregroundStyle(Color.primary.opacity(0.9))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !article.plainSummary.isEmpty {
+                        Text(article.plainSummary)
+                            .font(.system(size: 14))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(3)
+                            .multilineTextAlignment(.leading)
                     }
                 }
-                .frame(height: 180)
-                .clipped()
-                .clipShape(RoundedRectangle(cornerRadius: 13))
+                .contentShape(Rectangle())
             }
-            HStack(spacing: 7) {
-                Text(article.source.uppercased())
-                    .font(.system(size: 10, weight: .bold))
-                    .tracking(0.8)
-                    .foregroundStyle(Color(red: 0.20, green: 0.40, blue: 0.61))
-                Text("·")
-                Text(article.publishedAt, style: .relative)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-            }
-            Text(article.title)
-                .font(.system(size: 19, weight: .bold, design: .serif))
-                .foregroundStyle(Color.primary.opacity(0.9))
-                .fixedSize(horizontal: false, vertical: true)
-            if !article.summary.isEmpty {
-                Text(article.summary.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression))
-                    .font(.system(size: 14))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
-            }
+            .buttonStyle(.plain)
             HStack {
-                Link("Läs artikeln", destination: article.link)
-                    .font(.system(size: 13, weight: .semibold))
+                Label("Öppna artikel", systemImage: "arrow.up.right")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
                 Spacer()
                 Button { store.toggleSaved(article) } label: {
-                    Image(systemName: article.isSaved ? "bookmark.fill" : "bookmark")
+                    Label(article.isSaved ? "Sparad" : "Spara", systemImage: article.isSaved ? "bookmark.fill" : "bookmark")
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Color(red: 0.20, green: 0.38, blue: 0.57))
                 }
                 .buttonStyle(.plain)
@@ -154,22 +186,110 @@ private struct ArticleCard: View {
         .background(.white, in: RoundedRectangle(cornerRadius: 18))
         .overlay(alignment: .leading) {
             if !article.isRead {
-                Capsule().fill(Color(red: 0.30, green: 0.53, blue: 0.73)).frame(width: 3).padding(.vertical, 15)
+                Capsule().fill(Color(red: 0.30, green: 0.53, blue: 0.73))
+                    .frame(width: 3).padding(.vertical, 15)
             }
         }
     }
 }
 
+private struct ArticleReaderView: View {
+    @EnvironmentObject private var store: FeedStore
+    @Environment(\.openURL) private var openURL
+    let article: NewsArticle
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                if let imageURL = article.imageURL {
+                    AsyncImage(url: imageURL) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFill()
+                        } else {
+                            Rectangle().fill(Color.gray.opacity(0.10))
+                                .overlay(Image(systemName: "newspaper").foregroundStyle(.tertiary))
+                        }
+                    }
+                    .frame(height: 230)
+                    .frame(maxWidth: .infinity)
+                    .clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(article.source.uppercased())
+                        .font(.system(size: 11, weight: .bold))
+                        .tracking(1)
+                        .foregroundStyle(Color(red: 0.20, green: 0.40, blue: 0.61))
+                    Text(article.title)
+                        .font(.system(size: 29, weight: .bold, design: .serif))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(article.publishedAt.formatted(date: .long, time: .shortened))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
+                if !article.plainSummary.isEmpty {
+                    Text(article.plainSummary)
+                        .font(.system(size: 18))
+                        .lineSpacing(6)
+                        .foregroundStyle(Color.primary.opacity(0.85))
+                        .textSelection(.enabled)
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Fortsätt läsa")
+                        .font(.headline)
+                    Text("Det här är sammanfattningen som nyhetskällan tillhandahåller. Öppna originalartikeln för hela texten.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Button {
+                        openURL(article.link)
+                    } label: {
+                        Label("Läs hos \(article.source)", systemImage: "safari")
+                            .font(.system(size: 15, weight: .semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(Color(red: 0.20, green: 0.38, blue: 0.57), in: RoundedRectangle(cornerRadius: 13))
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.white, in: RoundedRectangle(cornerRadius: 16))
+            }
+            .padding(18)
+        }
+        .background(Color(red: 0.97, green: 0.97, blue: 0.95))
+        .navigationTitle("Artikel")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    store.toggleSaved(article)
+                } label: {
+                    Image(systemName: article.isSaved ? "bookmark.fill" : "bookmark")
+                }
+                .accessibilityLabel(article.isSaved ? "Ta bort sparad artikel" : "Spara artikel")
+            }
+        }
+        .onAppear { store.markRead(article) }
+    }
+}
+
 private struct DiscoverView: View {
-    private let categories = [("Sverige", "globe.europe.africa", "Nyheter från svenska redaktioner"), ("Teknik", "desktopcomputer", "Digital utveckling och innovation"), ("Apple", "apple.logo", "Nyheter från Apple-världen"), ("Vetenskap", "atom", "Forskning och upptäckter"), ("Världen", "newspaper", "Internationella nyheter")]
+    private let categories = [
+        ("Sverige", "globe.europe.africa", "Nyheter från svenska redaktioner"),
+        ("Teknik", "desktopcomputer", "Digital utveckling och innovation"),
+        ("Apple", "apple.logo", "Nyheter från Apple-världen"),
+        ("Vetenskap", "atom", "Forskning och upptäckter"),
+        ("Världen", "newspaper", "Internationella nyheter")
+    ]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Upptäck")
-                    .font(.system(size: 25, weight: .bold, design: .rounded))
-                Text("Hitta källor som passar dina intressen.")
-                    .foregroundStyle(.secondary)
+                Text("Upptäck").font(.system(size: 25, weight: .bold, design: .rounded))
+                Text("Hitta källor som passar dina intressen.").foregroundStyle(.secondary)
                 ForEach(categories.indices, id: \.self) { index in
                     let item = categories[index]
                     HStack(spacing: 14) {
@@ -235,7 +355,10 @@ private struct AddFeedView: View {
         NavigationStack {
             Form {
                 TextField("Namn på källa", text: $title)
-                TextField("RSS-adress", text: $url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField("RSS-adress", text: $url)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
                 Picker("Kategori", selection: $category) {
                     ForEach(["Nyheter", "Teknik", "Apple", "Vetenskap", "Övrigt"], id: \.self) { Text($0) }
                 }
@@ -248,7 +371,7 @@ private struct AddFeedView: View {
                         store.addFeed(title: title, urlString: url, category: category)
                         dismiss()
                     }
-                    .disabled(URL(string: url)?.scheme == nil)
+                    .disabled(URL(string: url)?.scheme?.lowercased() != "https" && URL(string: url)?.scheme?.lowercased() != "http")
                 }
             }
         }
