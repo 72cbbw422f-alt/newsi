@@ -32,7 +32,8 @@ Newsi is an improved, deliberately uncomplicated alternative to Reeder. The firs
 - No mandatory account or paid backend.
 - RSS/Atom parsing with resilient handling of malformed feeds and missing images.
 - Keep network work off the main thread and make feed refresh incremental.
-- Keep the article cache bounded and avoid storing large article bodies.
+- Keep the rolling cache bounded to 500 recent unsaved articles; saved articles are retained separately and are not evicted by normal feed refreshes.
+- Avoid storing large article bodies.
 - Keep image loading lazy and avoid unnecessary work while scrolling.
 - Design storage so sync can be added later without making it a requirement for the first release.
 
