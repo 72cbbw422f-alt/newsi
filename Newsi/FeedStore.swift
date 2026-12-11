@@ -367,7 +367,7 @@ final class FeedStore: ObservableObject {
 private final class RSSParser: NSObject, XMLParserDelegate {
     private var items: [NewsArticle] = []
     private var current: [String: String] = [:]
-    private var currentElement = ""
+    private var elementStack: [String] = []
     private var insideItem = false
     private var source = ""
     private var feedURL: URL?
@@ -386,18 +386,19 @@ private final class RSSParser: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
-        currentElement = (qName ?? elementName).lowercased()
+        let name = (qName ?? elementName).lowercased()
+        elementStack.append(name)
         if rootElement.isEmpty {
-            rootElement = currentElement
+            rootElement = name
         }
-        if currentElement == "item" || currentElement == "entry" {
+        if name == "item" || name == "entry" {
             insideItem = true
             current = [:]
         }
-        if insideItem && ["media:content", "media:thumbnail", "enclosure"].contains(currentElement) {
+        if insideItem && ["media:content", "media:thumbnail", "enclosure"].contains(name) {
             if let url = attributeDict["url"] ?? attributeDict["href"] { current["image"] = url }
         }
-        if insideItem && currentElement == "link" {
+        if insideItem && name == "link" {
             if let href = attributeDict["href"] {
                 let rel = attributeDict["rel"]?.lowercased() ?? "alternate"
                 if rel == "alternate" || current["link"] == nil { current["link"] = href }
@@ -407,18 +408,22 @@ private final class RSSParser: NSObject, XMLParserDelegate {
 
     func parser(_ parser: XMLParser, foundCharacters string: String) {
         guard insideItem else { return }
-        current[currentElement, default: ""] += string
+        for name in elementStack where name != "item" && name != "entry" {
+            current[name, default: ""] += string
+        }
     }
 
     func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) {
         guard insideItem, let value = String(data: CDATABlock, encoding: .utf8) else { return }
-        current[currentElement, default: ""] += value
+        for name in elementStack where name != "item" && name != "entry" {
+            current[name, default: ""] += value
+        }
     }
 
     func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
         let name = (qName ?? elementName).lowercased()
-        guard name == "item" || name == "entry" else { return }
-        insideItem = false
+        if name == "item" || name == "entry" {
+            insideItem = false
 
         let title = current["title"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let rawLink = current["link"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -446,7 +451,11 @@ private final class RSSParser: NSObject, XMLParserDelegate {
             id: scopedID, title: title, summary: summary, link: link,
             source: source, publishedAt: date, imageURL: image
         ))
-        current = [:]
+            current = [:]
+        }
+        if !elementStack.isEmpty {
+            elementStack.removeLast()
+        }
     }
 
     private static func parseDate(_ value: String) -> Date? {
