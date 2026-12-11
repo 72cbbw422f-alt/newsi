@@ -281,33 +281,52 @@ private struct ArticleReaderView: View {
 }
 
 private struct DiscoverView: View {
-    private let categories = [
-        ("Sverige", "globe.europe.africa", "Nyheter från svenska redaktioner"),
-        ("Teknik", "desktopcomputer", "Digital utveckling och innovation"),
-        ("Apple", "apple.logo", "Nyheter från Apple-världen"),
-        ("Vetenskap", "atom", "Forskning och upptäckter"),
-        ("Världen", "newspaper", "Internationella nyheter")
+    @EnvironmentObject private var store: FeedStore
+
+    private let recommendations: [(name: String, category: String, description: String, url: String)] = [
+        ("BBC News – World", "Världen", "Internationella nyheter från BBC", "https://feeds.bbci.co.uk/news/world/rss.xml"),
+        ("9to5Mac", "Apple", "Nyheter, rykten och guider om Apple", "https://9to5mac.com/feed/"),
+        ("Ars Technica", "Teknik", "Teknik, vetenskap och digital kultur", "https://feeds.arstechnica.com/arstechnica/index"),
+        ("Engadget", "Teknik", "Konsumentteknik och produktnyheter", "https://www.engadget.com/rss.xml")
     ]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Upptäck").font(.system(size: 25, weight: .bold, design: .rounded))
-                Text("Hitta källor som passar dina intressen.").foregroundStyle(.secondary)
-                ForEach(categories.indices, id: \.self) { index in
-                    let item = categories[index]
-                    HStack(spacing: 14) {
-                        Image(systemName: item.1)
-                            .font(.system(size: 22))
+                Text("Upptäck")
+                    .font(.system(size: 25, weight: .bold, design: .rounded))
+                Text("Lägg till redaktioner direkt i ditt nyhetsflöde.")
+                    .foregroundStyle(.secondary)
+
+                ForEach(recommendations, id: \.url) { source in
+                    let isAdded = store.feeds.contains { $0.url.absoluteString == source.url }
+                    HStack(spacing: 13) {
+                        Image(systemName: source.category == "Apple" ? "apple.logo" : source.category == "Världen" ? "globe.europe.africa" : "desktopcomputer")
+                            .font(.system(size: 21))
                             .foregroundStyle(Color(red: 0.20, green: 0.38, blue: 0.57))
-                            .frame(width: 52, height: 52)
-                            .background(Color(red: 0.91, green: 0.94, blue: 0.96), in: RoundedRectangle(cornerRadius: 14))
+                            .frame(width: 48, height: 48)
+                            .background(Color(red: 0.91, green: 0.94, blue: 0.96), in: RoundedRectangle(cornerRadius: 13))
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(item.0).font(.system(size: 17, weight: .semibold))
-                            Text(item.2).font(.system(size: 13)).foregroundStyle(.secondary)
+                            Text(source.name).font(.system(size: 16, weight: .semibold))
+                            Text(source.description).font(.system(size: 12)).foregroundStyle(.secondary)
+                            Text(source.category.uppercased())
+                                .font(.system(size: 9, weight: .bold))
+                                .tracking(0.7)
+                                .foregroundStyle(Color(red: 0.20, green: 0.40, blue: 0.61))
+                                .padding(.top, 2)
                         }
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                        Spacer(minLength: 4)
+                        Button {
+                            store.addFeed(title: source.name, urlString: source.url, category: source.category)
+                        } label: {
+                            Image(systemName: isAdded ? "checkmark" : "plus")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(isAdded ? .secondary : .white)
+                                .frame(width: 34, height: 34)
+                                .background(isAdded ? Color.gray.opacity(0.12) : Color(red: 0.20, green: 0.38, blue: 0.57), in: Circle())
+                        }
+                        .disabled(isAdded)
+                        .accessibilityLabel(isAdded ? "Redan tillagd" : "Lägg till \(source.name)")
                     }
                     .padding(13)
                     .background(.white, in: RoundedRectangle(cornerRadius: 16))
