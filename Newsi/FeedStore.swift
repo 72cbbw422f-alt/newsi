@@ -276,7 +276,7 @@ final class FeedStore: ObservableObject {
         saveArticles()
     }
 
-    private func merge(_ incoming: [NewsArticle]) {
+    func merge(_ incoming: [NewsArticle]) {
         var existing: [String: NewsArticle] = [:]
         var legacyIDsBySourceAndLink: [String: String] = [:]
         var idsByArticleLink: [String: String] = [:]
