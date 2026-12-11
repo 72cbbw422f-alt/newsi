@@ -264,4 +264,39 @@ final class FeedParserTests: XCTestCase {
         XCTAssertTrue(relaunchedStore.savedArticles.first?.isSaved == true)
     }
 
+
+    @MainActor
+    func testSavedArticlesAreNotEvictedWhenRecentCacheExceedsLimit() {
+        let store = makeIsolatedStore()
+        let savedArticle = NewsArticle(
+            id: "saved-feed|keep-me",
+            title: "Keep this saved article",
+            summary: "Saved summary",
+            link: URL(string: "https://example.com/keep-me")!,
+            source: "Saved source",
+            publishedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            imageURL: nil
+        )
+        store.merge([savedArticle])
+        store.toggleSaved(savedArticle)
+
+        let incoming = (0..<510).map { index in
+            NewsArticle(
+                id: "recent-feed|story-\\(index)",
+                title: "Recent story \\(index)",
+                summary: "Recent summary",
+                link: URL(string: "https://example.com/recent-\\(index)")!,
+                source: "Recent source",
+                publishedAt: Date(timeIntervalSince1970: 1_800_000_000 + Double(index)),
+                imageURL: nil
+            )
+        }
+        store.merge(incoming)
+
+        XCTAssertEqual(store.savedArticles.count, 1)
+        XCTAssertEqual(store.savedArticles.first?.id, savedArticle.id)
+        XCTAssertEqual(store.articles.count, 501)
+        XCTAssertEqual(store.articles.filter { !$0.isSaved }.count, 500)
+    }
+
 }
