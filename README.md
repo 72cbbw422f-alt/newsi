@@ -19,7 +19,7 @@ Newsi is an improved, deliberately uncomplicated alternative to Reeder. The firs
 
 1. **Today / Feed** — one chronological timeline combining followed RSS sources.
 2. **Discover** — a small, curated set of useful starter sources and categories; users can add their own RSS feed URLs.
-3. **Sources** — manage subscriptions and organize them into simple categories.
+3. **Sources** — manage subscriptions, add RSS URLs manually, and import complete OPML subscription lists (including nested folders/categories) from Reeder. Imports preserve existing sources and skip duplicates.
 4. **Read later** — save articles and mark them as read or unread.
 5. **Search** — search locally cached article titles and summaries.
 6. **Reader** — clean article view with readable typography and a link to open the original page.
