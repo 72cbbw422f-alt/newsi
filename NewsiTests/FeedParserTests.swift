@@ -83,4 +83,70 @@ final class FeedParserTests: XCTestCase {
         XCTAssertTrue(result.feeds.isEmpty)
         XCTAssertEqual(result.invalid, 1)
     }
+
+    func testAudioEnclosureIsNotUsedAsArticleImage() {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <rss version="2.0">
+          <channel>
+            <item>
+              <title>Podcast item</title>
+              <link>https://example.com/podcast-story</link>
+              <enclosure url="https://example.com/audio.mp3" type="audio/mpeg"/>
+            </item>
+          </channel>
+        </rss>
+        """
+
+        let articles = RSSParser.parse(data: Data(xml.utf8), source: "Example", feedURL: feedURL)
+
+        XCTAssertEqual(articles?.count, 1)
+        XCTAssertNil(articles?.first?.imageURL)
+    }
+
+    func testImageEnclosureIsUsedAsArticleImage() {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+          <channel>
+            <item>
+              <title>Photo story</title>
+              <link>https://example.com/photo-story</link>
+              <media:content url="https://example.com/photo.jpg" type="image/jpeg"/>
+            </item>
+          </channel>
+        </rss>
+        """
+
+        let articles = RSSParser.parse(data: Data(xml.utf8), source: "Example", feedURL: feedURL)
+
+        XCTAssertEqual(articles?.count, 1)
+        XCTAssertEqual(articles?.first?.imageURL?.absoluteString, "https://example.com/photo.jpg")
+    }
+
+    func testSameGuidFromDifferentFeedsGetsSeparateArticleIDs() {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <rss version="2.0">
+          <channel>
+            <item>
+              <title>Shared story</title>
+              <guid>story-123</guid>
+              <link>https://example.com/shared-story</link>
+            </item>
+          </channel>
+        </rss>
+        """
+
+        let firstFeed = RSSParser.parse(data: Data(xml.utf8), source: "First", feedURL: feedURL)
+        let secondFeedURL = URL(string: "https://another.example/feed.xml")!
+        let secondFeed = RSSParser.parse(data: Data(xml.utf8), source: "Second", feedURL: secondFeedURL)
+
+        XCTAssertEqual(firstFeed?.count, 1)
+        XCTAssertEqual(secondFeed?.count, 1)
+        XCTAssertNotEqual(firstFeed?.first?.id, secondFeed?.first?.id)
+        XCTAssertTrue(firstFeed?.first?.id.contains("story-123") == true)
+        XCTAssertTrue(secondFeed?.first?.id.contains("story-123") == true)
+    }
+
 }
