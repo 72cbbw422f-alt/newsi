@@ -124,7 +124,7 @@ private struct ArticleCard: View {
         VStack(alignment: .leading, spacing: 11) {
             NavigationLink(value: article) {
                 VStack(alignment: .leading, spacing: 11) {
-                    if let imageURL = currentArticle.imageURL {
+                    if let imageURL = article.imageURL {
                         AsyncImage(url: imageURL) { phase in
                             if let image = phase.image {
                                 image.resizable().scaledToFill()
@@ -139,7 +139,7 @@ private struct ArticleCard: View {
                         .clipShape(RoundedRectangle(cornerRadius: 13))
                     }
                     HStack(spacing: 7) {
-                        Text(currentArticle.source.uppercased())
+                        Text(article.source.uppercased())
                             .font(.system(size: 10, weight: .bold))
                             .tracking(0.8)
                             .foregroundStyle(Color(red: 0.20, green: 0.40, blue: 0.61))
@@ -154,12 +154,12 @@ private struct ArticleCard: View {
                                 .foregroundStyle(.tertiary)
                         }
                     }
-                    Text(currentArticle.title)
+                    Text(article.title)
                         .font(.system(size: 19, weight: .bold, design: .serif))
                         .foregroundStyle(Color.primary.opacity(0.9))
                         .fixedSize(horizontal: false, vertical: true)
-                    if !currentArticle.plainSummary.isEmpty {
-                        Text(currentArticle.plainSummary)
+                    if !article.plainSummary.isEmpty {
+                        Text(article.plainSummary)
                             .font(.system(size: 14))
                             .foregroundStyle(.secondary)
                             .lineLimit(3)
