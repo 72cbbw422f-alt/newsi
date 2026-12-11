@@ -11,6 +11,21 @@ struct NewsArticle: Identifiable, Codable, Hashable {
     let imageURL: URL?
     var isRead: Bool = false
     var isSaved: Bool = false
+
+    var plainSummary: String {
+        summary
+            .replacingOccurrences(of: "(?is)<(script|style)[^>]*>.*?</\\1>", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "(?i)<br\\s*/?>|</p>|</div>|</li>", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "&nbsp;", with: " ")
+            .replacingOccurrences(of: "&#39;", with: "'")
+            .replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "&amp;", with: "&")
+            .replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">")
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 }
 
 struct NewsFeed: Identifiable, Codable, Hashable {
@@ -39,6 +54,7 @@ final class FeedStore: ObservableObject {
     private let defaults = UserDefaults.standard
     private let feedsKey = "newsi.feeds.v1"
     private let articlesKey = "newsi.articles.v1"
+    private let articleLimit = 500
 
     init() {
         load()
@@ -52,7 +68,7 @@ final class FeedStore: ObservableObject {
         }
     }
 
-    var savedArticles: [NewsArticle] { articles.filter(\.isSaved) }
+    var savedArticles: [NewsArticle] { articles.filter(\\.isSaved) }
     var unreadArticles: [NewsArticle] { articles.filter { !$0.isRead } }
 
     func markRead(_ article: NewsArticle) {
@@ -71,13 +87,13 @@ final class FeedStore: ObservableObject {
         for feed in feeds where feed.isEnabled {
             do {
                 var request = URLRequest(url: feed.url)
-                request.timeoutInterval = 20
-                request.setValue("Newsi/1.0", forHTTPHeaderField: "User-Agent")
+                request.timeoutInterval = 15
+                request.setValue("Newsi/1.0 (RSS reader)", forHTTPHeaderField: "User-Agent")
                 let (data, response) = try await URLSession.shared.data(for: request)
-                guard (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
+                guard let http = response as? HTTPURLResponse,
+                      (200..<300).contains(http.statusCode) else { continue }
                 merge(RSSParser.parse(data: data, source: feed.title, feedURL: feed.url))
             } catch {
-                // A failed source must not block the remaining feeds.
                 continue
             }
         }
@@ -87,10 +103,11 @@ final class FeedStore: ObservableObject {
     }
 
     func addFeed(title: String, urlString: String, category: String) {
-        guard let url = URL(string: urlString.trimmingCharacters(in: .whitespacesAndNewlines)),
+        let cleaned = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: cleaned),
               ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
-              feeds.allSatisfy({ $0.url != url }) else { return }
-        feeds.append(NewsFeed(title: title.isEmpty ? (url.host ?? "Nyhetskälla") : title, url: url, category: category))
+              feeds.allSatisfy({ $0.url.absoluteString != url.absoluteString }) else { return }
+        feeds.append(NewsFeed(title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? (url.host ?? "Nyhetskälla") : title.trimmingCharacters(in: .whitespacesAndNewlines), url: url, category: category))
         saveFeeds()
     }
 
@@ -107,25 +124,24 @@ final class FeedStore: ObservableObject {
     }
 
     private func merge(_ incoming: [NewsArticle]) {
-        var existing = Dictionary(uniqueKeysWithValues: articles.map { ($0.id, $0) })
+        var existing: [String: NewsArticle] = [:]
+        for article in articles { existing[article.id] = article }
         for item in incoming {
             if let old = existing[item.id] {
                 existing[item.id] = NewsArticle(
-                    id: old.id,
-                    title: item.title,
-                    summary: item.summary,
-                    link: item.link,
-                    source: item.source,
-                    publishedAt: item.publishedAt,
+                    id: old.id, title: item.title, summary: item.summary,
+                    link: item.link, source: item.source, publishedAt: item.publishedAt,
                     imageURL: item.imageURL ?? old.imageURL,
-                    isRead: old.isRead,
-                    isSaved: old.isSaved
+                    isRead: old.isRead, isSaved: old.isSaved
                 )
             } else {
                 existing[item.id] = item
             }
         }
-        articles = existing.values.sorted { $0.publishedAt > $1.publishedAt }
+        articles = Array(existing.values)
+            .sorted { $0.publishedAt > $1.publishedAt }
+            .prefix(articleLimit)
+            .map { $0 }
     }
 
     private func load() {
@@ -161,21 +177,24 @@ private final class RSSParser: NSObject, XMLParserDelegate {
         let parser = XMLParser(data: data)
         parser.delegate = delegate
         parser.shouldResolveExternalEntities = false
-        parser.parse()
+        _ = parser.parse()
         return delegate.items
     }
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
-        currentElement = elementName.lowercased()
+        currentElement = (qName ?? elementName).lowercased()
         if currentElement == "item" || currentElement == "entry" {
             insideItem = true
             current = [:]
         }
         if insideItem && ["media:content", "media:thumbnail", "enclosure"].contains(currentElement) {
-            current["image"] = attributeDict["url"]
+            if let url = attributeDict["url"] ?? attributeDict["href"] { current["image"] = url }
         }
-        if insideItem && currentElement == "link", let href = attributeDict["href"] {
-            current["link"] = href
+        if insideItem && currentElement == "link" {
+            if let href = attributeDict["href"] {
+                let rel = attributeDict["rel"]?.lowercased() ?? "alternate"
+                if rel == "alternate" || current["link"] == nil { current["link"] = href }
+            }
         }
     }
 
@@ -190,7 +209,7 @@ private final class RSSParser: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
-        let name = elementName.lowercased()
+        let name = (qName ?? elementName).lowercased()
         guard name == "item" || name == "entry" else { return }
         insideItem = false
 
@@ -202,28 +221,39 @@ private final class RSSParser: NSObject, XMLParserDelegate {
         }
 
         let dateText = current["pubdate"] ?? current["published"] ?? current["updated"] ?? ""
-        let date = ISO8601DateFormatter().date(from: dateText)
-            ?? Self.rssDateFormatter.date(from: dateText)
-            ?? Date()
-        let summary = current["description"] ?? current["summary"] ?? current["content:encoded"] ?? ""
-        let image = current["image"].flatMap(URL.init(string:))
+        let date = Self.parseDate(dateText) ?? Date.distantPast
+        let summary = current["content:encoded"] ?? current["content"] ?? current["description"] ?? current["summary"] ?? ""
+        let imageString = current["image"] ?? Self.imageFromHTML(summary)
+        let image = imageString.flatMap { URL(string: $0, relativeTo: feedURL)?.absoluteURL }
         let stableID = current["guid"] ?? current["id"] ?? link.absoluteString
+        let scopedID = "\(feedURL?.host ?? source)|\(stableID.trimmingCharacters(in: .whitespacesAndNewlines))"
+
         items.append(NewsArticle(
-            id: stableID.trimmingCharacters(in: .whitespacesAndNewlines),
-            title: title,
-            summary: summary,
-            link: link,
-            source: source,
-            publishedAt: date,
-            imageURL: image
+            id: scopedID, title: title, summary: summary, link: link,
+            source: source, publishedAt: date, imageURL: image
         ))
         current = [:]
     }
 
-    private static let rssDateFormatter: DateFormatter = {
+    private static func parseDate(_ value: String) -> Date? {
+        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let iso = ISO8601DateFormatter()
+        if let date = iso.date(from: text) { return date }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss Z"
-        return formatter
-    }()
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        for format in ["EEE, dd MMM yyyy HH:mm:ss Z", "EEE, dd MMM yyyy HH:mm Z", "yyyy-MM-dd'T'HH:mm:ssZ"] {
+            formatter.dateFormat = format
+            if let date = formatter.date(from: text) { return date }
+        }
+        return nil
+    }
+
+    private static func imageFromHTML(_ html: String) -> String? {
+        guard let range = html.range(of: "<img[^>]+src=[\"']([^\"']+)[\"']", options: [.regularExpression, .caseInsensitive]) else { return nil }
+        let tag = String(html[range])
+        let pattern = "src=[\"']([^\"']+)[\"']"
+        guard let capture = tag.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else { return nil }
+        return String(tag[capture]).replacingOccurrences(of: "src=", with: "").trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+    }
 }
