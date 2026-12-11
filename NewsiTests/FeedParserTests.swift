@@ -320,12 +320,12 @@ final class FeedParserTests: XCTestCase {
         XCTAssertEqual(result.imported, 1)
         XCTAssertEqual(result.duplicates, 1)
         XCTAssertEqual(result.invalid, 0)
-        XCTAssertEqual(store.feeds.count, 4)
+        XCTAssertEqual(store.feeds.count, 5)
         XCTAssertTrue(store.hasFeed(urlString: "https://news.example.com/feed.xml"))
         XCTAssertEqual(store.feeds.first(where: { $0.url.host == "news.example.com" })?.category, "Imported")
 
         let relaunchedStore = FeedStore(storageDirectory: directory, defaults: defaults)
-        XCTAssertEqual(relaunchedStore.feeds.count, 4)
+        XCTAssertEqual(relaunchedStore.feeds.count, 5)
         XCTAssertTrue(relaunchedStore.hasFeed(urlString: "https://example.com/existing.xml"))
         XCTAssertTrue(relaunchedStore.hasFeed(urlString: "https://news.example.com/feed.xml"))
     }
