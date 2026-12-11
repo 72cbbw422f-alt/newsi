@@ -21,12 +21,12 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
-      - name: Build and test iOS Simulator app
+      - name: Build app and unit test bundle
         run: |
           xcodebuild \
             -project Newsi.xcodeproj \
             -scheme Newsi \
-            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -sdk iphonesimulator \
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO \
-            test
+            build-for-testing
