@@ -11,11 +11,7 @@ struct ContentView: View {
     private var visibleArticles: [NewsArticle] {
         let base = selection == "Sparat" ? store.savedArticles : store.articles
         guard !searchText.isEmpty else { return base }
-        return base.filter {
-            $0.title.localizedCaseInsensitiveContains(searchText) ||
-            $0.source.localizedCaseInsensitiveContains(searchText) ||
-            $0.plainSummary.localizedCaseInsensitiveContains(searchText)
-        }
+        return base.filter { store.matchesSearch($0, query: searchText) }
     }
 
     var body: some View {
