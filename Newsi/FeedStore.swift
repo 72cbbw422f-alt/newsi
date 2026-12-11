@@ -494,6 +494,7 @@ private final class OPMLParser: NSObject, XMLParserDelegate {
     private var folderStack: [String] = []
     private var outlineIsFolder: [Bool] = []
     private var invalid = 0
+    private var hasOPMLRoot = false
 
     static func parse(data: Data) throws -> (feeds: [OPMLFeed], invalid: Int) {
         let delegate = OPMLParser()
@@ -503,27 +504,40 @@ private final class OPMLParser: NSObject, XMLParserDelegate {
         guard parser.parse() else {
             throw parser.parserError ?? NSError(domain: "Newsi.OPML", code: 1, userInfo: [NSLocalizedDescriptionKey: "OPML-filen kunde inte läsas."])
         }
+        guard delegate.hasOPMLRoot else {
+            throw NSError(domain: "Newsi.OPML", code: 2, userInfo: [NSLocalizedDescriptionKey: "Filen är inte en giltig OPML-export."])
+        }
         guard !delegate.feeds.isEmpty || delegate.invalid > 0 else {
-            throw NSError(domain: "Newsi.OPML", code: 2, userInfo: [NSLocalizedDescriptionKey: "Filen innehåller inga RSS-flöden."])
+            throw NSError(domain: "Newsi.OPML", code: 3, userInfo: [NSLocalizedDescriptionKey: "Filen innehåller inga RSS-flöden."])
         }
         return (delegate.feeds, delegate.invalid)
     }
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
+        if elementName.lowercased() == "opml" {
+            hasOPMLRoot = true
+            return
+        }
         guard elementName.lowercased() == "outline" else { return }
         let titleAttribute = attribute("title", in: attributeDict)
         let textAttribute = attribute("text", in: attributeDict)
         let title = [titleAttribute, textAttribute]
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .first { !$0.isEmpty } ?? ""
-        let xmlURL = attribute("xmlUrl", in: attributeDict) ?? attribute("url", in: attributeDict)
+        let feedURL = [attribute("xmlUrl", in: attributeDict), attribute("url", in: attributeDict)]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty }
+        let declaresFeedURL = attribute("xmlUrl", in: attributeDict) != nil || attribute("url", in: attributeDict) != nil
 
-        if let xmlURL, !xmlURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if let feedURL {
             feeds.append(OPMLFeed(
                 title: title,
-                url: xmlURL,
+                url: feedURL,
                 category: folderStack.joined(separator: " / ")
             ))
+            outlineIsFolder.append(false)
+        } else if declaresFeedURL {
+            invalid += 1
             outlineIsFolder.append(false)
         } else {
             let folderName = title.trimmingCharacters(in: .whitespacesAndNewlines)
