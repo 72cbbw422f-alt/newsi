@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import UIKit
 
 struct ContentView: View {
     @EnvironmentObject private var store: FeedStore
@@ -114,6 +115,76 @@ struct ContentView: View {
     }
 }
 
+
+private enum ArticleImageCache {
+    static let images: NSCache<NSURL, UIImage> = {
+        let cache = NSCache<NSURL, UIImage>()
+        cache.countLimit = 120
+        cache.totalCostLimit = 64 * 1024 * 1024
+        return cache
+    }()
+}
+
+private struct CachedArticleImage: View {
+    let url: URL
+    let height: CGFloat
+    let cornerRadius: CGFloat
+
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Rectangle()
+                    .fill(Color.gray.opacity(0.10))
+                    .overlay {
+                        Image(systemName: "newspaper")
+                            .foregroundStyle(.tertiary)
+                    }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .clipped()
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+        .task(id: url) {
+            await loadImage()
+        }
+        .accessibilityHidden(true)
+    }
+
+    @MainActor
+    private func loadImage() async {
+        if let cached = ArticleImageCache.images.object(forKey: url as NSURL) {
+            image = cached
+            return
+        }
+
+        guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
+
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+        request.cachePolicy = .returnCacheDataElseLoad
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard !Task.isCancelled,
+                  let http = response as? HTTPURLResponse,
+                  (200..<300).contains(http.statusCode),
+                  let decoded = UIImage(data: data) else { return }
+
+            ArticleImageCache.images.setObject(decoded, forKey: url as NSURL, cost: data.count)
+            image = decoded
+        } catch {
+            // Keep the neutral placeholder; a later appearance can retry.
+        }
+    }
+}
+
 private struct ArticleCard: View {
     @EnvironmentObject private var store: FeedStore
     let article: NewsArticle
@@ -123,18 +194,7 @@ private struct ArticleCard: View {
             NavigationLink(value: article) {
                 VStack(alignment: .leading, spacing: 11) {
                     if let imageURL = article.imageURL {
-                        AsyncImage(url: imageURL) { phase in
-                            if let image = phase.image {
-                                image.resizable().scaledToFill()
-                            } else {
-                                Rectangle().fill(Color.gray.opacity(0.10))
-                                    .overlay(Image(systemName: "newspaper").foregroundStyle(.tertiary))
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 180)
-                        .clipped()
-                        .clipShape(RoundedRectangle(cornerRadius: 13))
+                        CachedArticleImage(url: imageURL, height: 180, cornerRadius: 13)
                     }
                     HStack(spacing: 7) {
                         Text(article.source.uppercased())
@@ -204,18 +264,7 @@ private struct ArticleReaderView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 if let imageURL = currentArticle.imageURL {
-                    AsyncImage(url: imageURL) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFill()
-                        } else {
-                            Rectangle().fill(Color.gray.opacity(0.10))
-                                .overlay(Image(systemName: "newspaper").foregroundStyle(.tertiary))
-                        }
-                    }
-                    .frame(height: 230)
-                    .frame(maxWidth: .infinity)
-                    .clipped()
-                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                    CachedArticleImage(url: imageURL, height: 230, cornerRadius: 18)
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Text(currentArticle.source.uppercased())
