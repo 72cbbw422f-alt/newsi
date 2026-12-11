@@ -120,6 +120,12 @@ final class FeedStore: ObservableObject {
 
     private var refreshRequested = false
 
+    func refreshIfStale(maxAge: TimeInterval = 15 * 60) async {
+        guard !isRefreshing else { return }
+        if let lastUpdated, Date().timeIntervalSince(lastUpdated) < maxAge { return }
+        await refresh()
+    }
+
     func refresh() async {
         if isRefreshing {
             refreshRequested = true
