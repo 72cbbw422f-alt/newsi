@@ -62,6 +62,19 @@ final class FeedStore: ObservableObject {
     private let articlesKey = "newsi.articles.v1"
     private let articleLimit = 500
 
+    private var storageDirectory: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Newsi", isDirectory: true)
+    }
+
+    private var feedsFileURL: URL {
+        storageDirectory.appendingPathComponent("feeds.json")
+    }
+
+    private var articlesFileURL: URL {
+        storageDirectory.appendingPathComponent("articles.json")
+    }
+
     init() {
         load()
         if feeds.isEmpty {
@@ -248,20 +261,48 @@ final class FeedStore: ObservableObject {
     }
 
     private func load() {
-        if let data = defaults.data(forKey: feedsKey),
-           let decoded = try? JSONDecoder().decode([NewsFeed].self, from: data) { feeds = decoded }
-        if let data = defaults.data(forKey: articlesKey),
-           let decoded = try? JSONDecoder().decode([NewsArticle].self, from: data) {
+        if let decoded: [NewsFeed] = loadJSON(from: feedsFileURL) {
+            feeds = decoded
+        } else if let data = defaults.data(forKey: feedsKey),
+                  let decoded = try? JSONDecoder().decode([NewsFeed].self, from: data) {
+            feeds = decoded
+            writeJSON(data, to: feedsFileURL)
+        }
+
+        if let decoded: [NewsArticle] = loadJSON(from: articlesFileURL) {
             articles = decoded.sorted { $0.publishedAt > $1.publishedAt }
+        } else if let data = defaults.data(forKey: articlesKey),
+                  let decoded = try? JSONDecoder().decode([NewsArticle].self, from: data) {
+            articles = decoded.sorted { $0.publishedAt > $1.publishedAt }
+            writeJSON(data, to: articlesFileURL)
+        }
+    }
+
+    private func loadJSON<Value: Decodable>(from url: URL) -> Value? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Value.self, from: data)
+    }
+
+    private func writeJSON(_ data: Data, to url: URL) {
+        do {
+            try FileManager.default.createDirectory(
+                at: storageDirectory,
+                withIntermediateDirectories: true
+            )
+            try data.write(to: url, options: .atomic)
+        } catch {
+            NSLog("Newsi storage write failed for %@: %@", url.lastPathComponent, error.localizedDescription)
         }
     }
 
     private func saveFeeds() {
-        if let data = try? JSONEncoder().encode(feeds) { defaults.set(data, forKey: feedsKey) }
+        guard let data = try? JSONEncoder().encode(feeds) else { return }
+        writeJSON(data, to: feedsFileURL)
     }
 
     private func saveArticles() {
-        if let data = try? JSONEncoder().encode(articles) { defaults.set(data, forKey: articlesKey) }
+        guard let data = try? JSONEncoder().encode(articles) else { return }
+        writeJSON(data, to: articlesFileURL)
     }
 }
 
