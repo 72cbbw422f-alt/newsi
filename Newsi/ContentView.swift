@@ -205,7 +205,7 @@ private struct ArticleReaderView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                if let imageURL = article.imageURL {
+                if let imageURL = currentArticle.imageURL {
                     AsyncImage(url: imageURL) { phase in
                         if let image = phase.image {
                             image.resizable().scaledToFill()
@@ -220,19 +220,19 @@ private struct ArticleReaderView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 18))
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(article.source.uppercased())
+                    Text(currentArticle.source.uppercased())
                         .font(.system(size: 11, weight: .bold))
                         .tracking(1)
                         .foregroundStyle(Color(red: 0.20, green: 0.40, blue: 0.61))
-                    Text(article.title)
+                    Text(currentArticle.title)
                         .font(.system(size: 29, weight: .bold, design: .serif))
                         .fixedSize(horizontal: false, vertical: true)
                     Text(currentArticle.publishedAt.formatted(date: .long, time: .shortened))
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
-                if !article.plainSummary.isEmpty {
-                    Text(article.plainSummary)
+                if !currentArticle.plainSummary.isEmpty {
+                    Text(currentArticle.plainSummary)
                         .font(.system(size: 18))
                         .lineSpacing(6)
                         .foregroundStyle(Color.primary.opacity(0.85))
@@ -247,7 +247,7 @@ private struct ArticleReaderView: View {
                     Button {
                         openURL(currentArticle.link)
                     } label: {
-                        Label("Läs hos \(article.source)", systemImage: "safari")
+                        Label("Läs hos \(currentArticle.source)", systemImage: "safari")
                             .font(.system(size: 15, weight: .semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
@@ -269,11 +269,11 @@ private struct ArticleReaderView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    store.toggleSaved(article)
+                    store.toggleSaved(currentArticle)
                 } label: {
                     Image(systemName: currentArticle.isSaved ? "bookmark.fill" : "bookmark")
                 }
-                .accessibilityLabel(article.isSaved ? "Ta bort sparad artikel" : "Spara artikel")
+                .accessibilityLabel(currentArticle.isSaved ? "Ta bort sparad artikel" : "Spara artikel")
             }
         }
         .onAppear { store.markRead(currentArticle) }
