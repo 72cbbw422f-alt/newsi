@@ -57,18 +57,14 @@ final class FeedStore: ObservableObject {
     @Published var isRefreshing = false
     @Published var lastUpdated: Date?
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
+    private let storageDirectory: URL
     private let feedsKey = "newsi.feeds.v1"
     private let articlesKey = "newsi.articles.v1"
     private let feedsFallbackKey = "newsi.feeds.fileFallback.v1"
     private let articlesFallbackKey = "newsi.articles.fileFallback.v1"
     private let articleLimit = 500
     private var searchIndex: [String: String] = [:]
-
-    private var storageDirectory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Newsi", isDirectory: true)
-    }
 
     private var feedsFileURL: URL {
         storageDirectory.appendingPathComponent("feeds.json")
@@ -78,7 +74,16 @@ final class FeedStore: ObservableObject {
         storageDirectory.appendingPathComponent("articles.json")
     }
 
-    init() {
+    init(
+        storageDirectory: URL? = nil,
+        defaults: UserDefaults = .standard
+    ) {
+        self.defaults = defaults
+        self.storageDirectory = storageDirectory ?? FileManager.default.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        )[0].appendingPathComponent("Newsi", isDirectory: true)
+
         load()
         if feeds.isEmpty {
             feeds = [
