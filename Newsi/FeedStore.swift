@@ -446,7 +446,7 @@ final class FeedStore: ObservableObject {
     }
 }
 
-private final class RSSParser: NSObject, XMLParserDelegate {
+final class RSSParser: NSObject, XMLParserDelegate {
     private var items: [NewsArticle] = []
     private var current: [String: String] = [:]
     private var elementStack: [String] = []
@@ -614,13 +614,13 @@ private final class RSSParser: NSObject, XMLParserDelegate {
     }
 }
 
-private struct OPMLFeed {
+struct OPMLFeed {
     let title: String
     let url: String
     let category: String
 }
 
-private final class OPMLParser: NSObject, XMLParserDelegate {
+final class OPMLParser: NSObject, XMLParserDelegate {
     private var feeds: [OPMLFeed] = []
     private var folderStack: [String] = []
     private var outlineIsFolder: [Bool] = []
