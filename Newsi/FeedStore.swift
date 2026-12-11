@@ -199,10 +199,8 @@ final class FeedStore: ObservableObject {
         components.scheme = components.scheme?.lowercased()
         components.host = components.host?.lowercased()
         components.fragment = nil
-        if components.path.count > 1 {
-            while components.path.hasSuffix("/") {
-                components.path.removeLast()
-            }
+        if components.path.isEmpty {
+            components.path = "/"
         }
         return components.string ?? url.absoluteString
     }
