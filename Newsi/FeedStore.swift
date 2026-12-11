@@ -114,6 +114,10 @@ final class FeedStore: ObservableObject {
         update(article) { $0.isRead = true }
     }
 
+    func markUnread(_ article: NewsArticle) {
+        update(article) { $0.isRead = false }
+    }
+
     func toggleSaved(_ article: NewsArticle) {
         update(article) { $0.isSaved.toggle() }
     }
