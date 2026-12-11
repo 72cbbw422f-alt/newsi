@@ -282,10 +282,10 @@ final class FeedParserTests: XCTestCase {
 
         let incoming = (0..<510).map { index in
             NewsArticle(
-                id: "recent-feed|story-\\(index)",
-                title: "Recent story \\(index)",
+                id: "recent-feed|story-\(index)",
+                title: "Recent story \(index)",
                 summary: "Recent summary",
-                link: URL(string: "https://example.com/recent-\\(index)")!,
+                link: URL(string: "https://example.com/recent-\(index)")!,
                 source: "Recent source",
                 publishedAt: Date(timeIntervalSince1970: 1_800_000_000 + Double(index)),
                 imageURL: nil
