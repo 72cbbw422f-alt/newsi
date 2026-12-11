@@ -163,6 +163,19 @@ private struct CachedArticleImage: View {
         .accessibilityHidden(true)
     }
 
+    private nonisolated static func decodeThumbnail(_ data: Data) -> (UIImage, Int)? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 1200
+        ]
+        guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            return nil
+        }
+        return (UIImage(cgImage: thumbnail), thumbnail.bytesPerRow * thumbnail.height)
+    }
+
     @MainActor
     private func loadImage() async {
         if let cached = ArticleImageCache.images.object(forKey: url as NSURL) {
@@ -180,17 +193,12 @@ private struct CachedArticleImage: View {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard !Task.isCancelled,
                   let http = response as? HTTPURLResponse,
-                  (200..<300).contains(http.statusCode),
-                  let source = CGImageSourceCreateWithData(data as CFData, nil) else { return }
+                  (200..<300).contains(http.statusCode) else { return }
 
-            let options: [CFString: Any] = [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: 1200
-            ]
-            guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return }
-            let decoded = UIImage(cgImage: thumbnail)
-            let memoryCost = thumbnail.bytesPerRow * thumbnail.height
+            let decodedResult = await Task.detached(priority: .utility) {
+                Self.decodeThumbnail(data)
+            }.value
+            guard !Task.isCancelled, let (decoded, memoryCost) = decodedResult else { return }
             ArticleImageCache.images.setObject(decoded, forKey: url as NSURL, cost: memoryCost)
             image = decoded
         } catch {
