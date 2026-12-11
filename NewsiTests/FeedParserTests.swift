@@ -405,4 +405,48 @@ final class FeedParserTests: XCTestCase {
         XCTAssertEqual(store.articles.filter { !$0.isSaved }.count, 500)
     }
 
+
+    @MainActor
+    func testLegacyUserDefaultsDataMigratesToApplicationSupportFiles() throws {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiMigrationTests-\\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiMigrationTests.\\(identifier)")!
+
+        let legacyFeed = NewsFeed(
+            title: "Legacy source",
+            url: URL(string: "https://legacy.example.com/feed.xml")!,
+            category: "Legacy",
+            isEnabled: false
+        )
+        let legacyArticle = NewsArticle(
+            id: "legacy-feed|story-1",
+            title: "Legacy saved story",
+            summary: "Migrated summary",
+            link: URL(string: "https://legacy.example.com/story-1")!,
+            source: "Legacy source",
+            publishedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            imageURL: nil,
+            isRead: true,
+            isSaved: true
+        )
+        defaults.set(try JSONEncoder().encode([legacyFeed]), forKey: "newsi.feeds.v1")
+        defaults.set(try JSONEncoder().encode([legacyArticle]), forKey: "newsi.articles.v1")
+
+        let migratedStore = FeedStore(storageDirectory: directory, defaults: defaults)
+
+        XCTAssertEqual(migratedStore.feeds.count, 1)
+        XCTAssertEqual(migratedStore.feeds.first?.title, "Legacy source")
+        XCTAssertFalse(migratedStore.feeds.first?.isEnabled ?? true)
+        XCTAssertEqual(migratedStore.savedArticles.count, 1)
+        XCTAssertEqual(migratedStore.savedArticles.first?.title, "Legacy saved story")
+        XCTAssertTrue(migratedStore.savedArticles.first?.isRead == true)
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: directory.appendingPathComponent("feeds.json").path
+        ))
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: directory.appendingPathComponent("articles.json").path
+        ))
+    }
+
 }
