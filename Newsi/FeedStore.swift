@@ -68,7 +68,7 @@ final class FeedStore: ObservableObject {
         }
     }
 
-    var savedArticles: [NewsArticle] { articles.filter(\\.isSaved) }
+    var savedArticles: [NewsArticle] { articles.filter { $0.isSaved } }
     var unreadArticles: [NewsArticle] { articles.filter { !$0.isRead } }
 
     func markRead(_ article: NewsArticle) {
