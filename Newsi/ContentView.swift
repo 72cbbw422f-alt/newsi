@@ -321,7 +321,7 @@ private struct RecommendedFeedRow: View {
     let source: RecommendedFeed
 
     private var isAdded: Bool {
-        store.feeds.contains { $0.url.absoluteString == source.url }
+        store.hasFeed(urlString: source.url)
     }
 
     var body: some View {
