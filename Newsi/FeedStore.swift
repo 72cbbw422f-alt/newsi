@@ -66,24 +66,14 @@ final class FeedStore: ObservableObject {
     private let articleLimit = 500
     private var searchIndex: [String: String] = [:]
 
-    private var feedsFileURL: URL {
-        storageDirectory.appendingPathComponent("feeds.json")
-    }
+    private var feedsFileURL: URL { storageDirectory.appendingPathComponent("feeds.json") }
+    private var articlesFileURL: URL { storageDirectory.appendingPathComponent("articles.json") }
 
-    private var articlesFileURL: URL {
-        storageDirectory.appendingPathComponent("articles.json")
-    }
-
-    init(
-        storageDirectory: URL? = nil,
-        defaults: UserDefaults = .standard
-    ) {
+    init(storageDirectory: URL? = nil, defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.storageDirectory = storageDirectory ?? FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
+            for: .applicationSupportDirectory, in: .userDomainMask
         )[0].appendingPathComponent("Newsi", isDirectory: true)
-
         load()
         if feeds.isEmpty {
             feeds = [
@@ -115,17 +105,9 @@ final class FeedStore: ObservableObject {
         searchIndex = updated
     }
 
-    func markRead(_ article: NewsArticle) {
-        update(article) { $0.isRead = true }
-    }
-
-    func markUnread(_ article: NewsArticle) {
-        update(article) { $0.isRead = false }
-    }
-
-    func toggleSaved(_ article: NewsArticle) {
-        update(article) { $0.isSaved.toggle() }
-    }
+    func markRead(_ article: NewsArticle) { update(article) { $0.isRead = true } }
+    func markUnread(_ article: NewsArticle) { update(article) { $0.isRead = false } }
+    func toggleSaved(_ article: NewsArticle) { update(article) { $0.isSaved.toggle() } }
 
     private var refreshRequested = false
 
@@ -140,13 +122,12 @@ final class FeedStore: ObservableObject {
             refreshRequested = true
             return
         }
-
         isRefreshing = true
         defer { isRefreshing = false }
 
         repeat {
             refreshRequested = false
-            let enabledFeeds = feeds.filter(\.isEnabled)
+            let enabledFeeds = feeds.filter(\\.isEnabled)
             guard !enabledFeeds.isEmpty else { break }
 
             var refreshedArticles: [NewsArticle] = []
@@ -154,15 +135,11 @@ final class FeedStore: ObservableObject {
             await withTaskGroup(of: [NewsArticle]?.self) { group in
                 let maximumConcurrentRequests = 6
                 var nextFeedIndex = 0
-
                 for _ in 0..<min(maximumConcurrentRequests, enabledFeeds.count) {
                     let feed = enabledFeeds[nextFeedIndex]
                     nextFeedIndex += 1
-                    group.addTask {
-                        await Self.loadArticles(from: feed)
-                    }
+                    group.addTask { await Self.loadArticles(from: feed) }
                 }
-
                 while let result = await group.next() {
                     if let incomingArticles = result {
                         successfulFeeds += 1
@@ -171,13 +148,10 @@ final class FeedStore: ObservableObject {
                     if nextFeedIndex < enabledFeeds.count {
                         let feed = enabledFeeds[nextFeedIndex]
                         nextFeedIndex += 1
-                        group.addTask {
-                            await Self.loadArticles(from: feed)
-                        }
+                        group.addTask { await Self.loadArticles(from: feed) }
                     }
                 }
             }
-
             if successfulFeeds > 0 {
                 merge(refreshedArticles)
                 lastUpdated = Date()
@@ -193,21 +167,21 @@ final class FeedStore: ObservableObject {
             request.setValue("Newsi/1.0 (RSS reader)", forHTTPHeaderField: "User-Agent")
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse,
-                  (200..<300).contains(http.statusCode),
-                  !data.isEmpty else { return nil }
+                  (200..<300).contains(http.statusCode), !data.isEmpty else { return nil }
             return RSSParser.parse(data: data, source: feed.title, feedURL: feed.url)
-        } catch {
-            return nil
-        }
+        } catch { return nil }
     }
 
     func addFeed(title: String, urlString: String, category: String) {
         let cleaned = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: cleaned),
               ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
-              url.host != nil,
-              !hasFeed(url: url) else { return }
-        feeds.append(NewsFeed(title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? (url.host ?? "Nyhetskälla") : title.trimmingCharacters(in: .whitespacesAndNewlines), url: url, category: category))
+              url.host != nil, !hasFeed(url: url) else { return }
+        feeds.append(NewsFeed(
+            title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? (url.host ?? "Nyhetskälla") : title.trimmingCharacters(in: .whitespacesAndNewlines),
+            url: url, category: category
+        ))
         saveFeeds()
     }
 
@@ -217,31 +191,25 @@ final class FeedStore: ObservableObject {
         var imported = 0
         var duplicates = 0
         var invalid = parsed.invalid
-
         for item in parsed.feeds {
             guard let url = URL(string: item.url),
                   let scheme = url.scheme?.lowercased(),
-                  ["http", "https"].contains(scheme),
-                  url.host != nil else {
+                  ["http", "https"].contains(scheme), url.host != nil else {
                 invalid += 1
                 continue
             }
-
             let key = Self.normalizedFeedURL(url)
             guard knownURLs.insert(key).inserted else {
                 duplicates += 1
                 continue
             }
-
             let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
             feeds.append(NewsFeed(
                 title: title.isEmpty ? (url.host ?? "Nyhetskälla") : title,
-                url: url,
-                category: item.category.isEmpty ? "Importerade" : item.category
+                url: url, category: item.category.isEmpty ? "Importerade" : item.category
             ))
             imported += 1
         }
-
         if imported > 0 { saveFeeds() }
         return OPMLImportResult(imported: imported, duplicates: duplicates, invalid: invalid)
     }
@@ -263,9 +231,7 @@ final class FeedStore: ObservableObject {
         components.scheme = components.scheme?.lowercased()
         components.host = components.host?.lowercased()
         components.fragment = nil
-        if components.path.isEmpty {
-            components.path = "/"
-        }
+        if components.path.isEmpty { components.path = "/" }
         return components.string ?? url.absoluteString
     }
 
@@ -289,19 +255,14 @@ final class FeedStore: ObservableObject {
         for article in articles {
             let legacyKey = Self.articleIdentityKey(source: article.source, link: article.link)
             let linkKey = Self.articleLinkKey(article.link)
-
             if let retainedID = idsByArticleLink[linkKey],
                var retained = existing[retainedID] {
-                // Clean up duplicates already present in the persisted cache.
-                // Keep the article unread if either copy was unread, and never
-                // lose a saved state or an available image.
                 retained.isRead = retained.isRead && article.isRead
                 retained.isSaved = retained.isSaved || article.isSaved
                 if retained.imageURL == nil { retained = Self.article(retained, using: article) }
                 existing[retainedID] = retained
                 continue
             }
-
             existing[article.id] = article
             legacyIDsBySourceAndLink[legacyKey] = article.id
             idsByArticleLink[linkKey] = article.id
@@ -317,9 +278,21 @@ final class FeedStore: ObservableObject {
                 .flatMap { existing[$0] == nil ? nil : $0 }
             let matchingID = exactMatch ? item.id : (sameSourceMatch ?? syndicatedMatch)
 
-            // The same article can be syndicated into several feeds. Keep one
-            // copy instead of showing duplicate cards in the combined timeline.
-            if !exactMatch, sameSourceMatch == nil, syndicatedMatch != nil {
+            if !exactMatch, sameSourceMatch == nil, let syndicatedID = syndicatedMatch,
+               let old = existing[syndicatedID] {
+                // Refresh metadata from syndicated copies while retaining the
+                // original article identity, source, and user interaction state.
+                existing[syndicatedID] = NewsArticle(
+                    id: old.id,
+                    title: item.title,
+                    summary: item.summary,
+                    link: old.link,
+                    source: old.source,
+                    publishedAt: item.publishedAt,
+                    imageURL: item.imageURL ?? old.imageURL,
+                    isRead: old.isRead,
+                    isSaved: old.isSaved
+                )
                 continue
             }
 
@@ -332,14 +305,17 @@ final class FeedStore: ObservableObject {
                 if idsByArticleLink[oldLinkKey] == matchingID {
                     idsByArticleLink.removeValue(forKey: oldLinkKey)
                 }
-
                 let isSyndicatedMatch = !exactMatch && sameSourceMatch == nil
                 let merged = NewsArticle(
                     id: isSyndicatedMatch ? old.id : item.id,
-                    title: item.title, summary: item.summary,
-                    link: item.link, source: isSyndicatedMatch ? old.source : item.source,
-                    publishedAt: item.publishedAt, imageURL: item.imageURL ?? old.imageURL,
-                    isRead: old.isRead, isSaved: old.isSaved
+                    title: item.title,
+                    summary: item.summary,
+                    link: item.link,
+                    source: isSyndicatedMatch ? old.source : item.source,
+                    publishedAt: item.publishedAt,
+                    imageURL: item.imageURL ?? old.imageURL,
+                    isRead: old.isRead,
+                    isSaved: old.isSaved
                 )
                 existing[merged.id] = merged
                 legacyIDsBySourceAndLink[legacyKey] = merged.id
@@ -352,7 +328,7 @@ final class FeedStore: ObservableObject {
         }
 
         let sortedArticles = existing.values.sorted { $0.publishedAt > $1.publishedAt }
-        let savedArticles = sortedArticles.filter(\.isSaved)
+        let savedArticles = sortedArticles.filter(\\.isSaved)
         let recentArticles = Array(sortedArticles.filter { !$0.isSaved }.prefix(articleLimit))
         articles = (savedArticles + recentArticles).sorted { $0.publishedAt > $1.publishedAt }
         rebuildSearchIndex()
@@ -418,10 +394,7 @@ final class FeedStore: ObservableObject {
     @discardableResult
     private func writeJSON(_ data: Data, to url: URL) -> Bool {
         do {
-            try FileManager.default.createDirectory(
-                at: storageDirectory,
-                withIntermediateDirectories: true
-            )
+            try FileManager.default.createDirectory(at: storageDirectory, withIntermediateDirectories: true)
             try data.write(to: url, options: .atomic)
             return true
         } catch {
@@ -468,43 +441,33 @@ final class RSSParser: NSObject, XMLParserDelegate {
         let parser = XMLParser(data: data)
         parser.delegate = delegate
         parser.shouldResolveExternalEntities = false
-        guard parser.parse(),
-              ["rss", "feed", "rdf:rdf", "rdf"].contains(delegate.rootElement) else { return nil }
+        guard parser.parse(), ["rss", "feed", "rdf:rdf", "rdf"].contains(delegate.rootElement) else { return nil }
         return delegate.items
     }
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
         let name = (qName ?? elementName).lowercased()
         elementStack.append(name)
-        if rootElement.isEmpty {
-            rootElement = name
-        }
+        if rootElement.isEmpty { rootElement = name }
         if name == "item" || name == "entry" {
             insideItem = true
             linkAttributeDepths.removeAll()
             current = [:]
         }
-        if insideItem && name == "media:thumbnail" {
-            if let url = attributeDict["url"] ?? attributeDict["href"] {
-                current["image"] = url
-            }
+        if insideItem && name == "media:thumbnail",
+           let url = attributeDict["url"] ?? attributeDict["href"] {
+            current["image"] = url
         }
-        if insideItem && (name == "media:content" || name == "enclosure") {
-            if let url = attributeDict["url"] ?? attributeDict["href"],
-               Self.isImageAttachment(url, type: attributeDict["type"], medium: attributeDict["medium"]) {
-                current["image"] = url
-            }
+        if insideItem && (name == "media:content" || name == "enclosure"),
+           let url = attributeDict["url"] ?? attributeDict["href"],
+           Self.isImageAttachment(url, type: attributeDict["type"], medium: attributeDict["medium"]) {
+            current["image"] = url
         }
-        if insideItem && name == "link" {
-            if let href = attributeDict["href"] {
-                let rel = attributeDict["rel"]?.lowercased() ?? "alternate"
-                // Enclosure links point to media files, not to the article page.
-                // Keep alternate links when present, and only use another non-enclosure
-                // relation as a fallback when the feed provides no article link.
-                if rel != "enclosure" && (rel == "alternate" || current["link"] == nil) {
-                    current["link"] = href
-                    linkAttributeDepths.insert(elementStack.count - 1)
-                }
+        if insideItem && name == "link", let href = attributeDict["href"] {
+            let rel = attributeDict["rel"]?.lowercased() ?? "alternate"
+            if rel != "enclosure" && (rel == "alternate" || current["link"] == nil) {
+                current["link"] = href
+                linkAttributeDepths.insert(elementStack.count - 1)
             }
         }
     }
@@ -530,11 +493,9 @@ final class RSSParser: NSObject, XMLParserDelegate {
         if name == "item" || name == "entry" {
             let title = current["title"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let rawLink = current["link"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-
             if !title.isEmpty,
                let link = URL(string: rawLink, relativeTo: feedURL)?.absoluteURL,
-               ["http", "https"].contains(link.scheme?.lowercased() ?? ""),
-               link.host != nil {
+               ["http", "https"].contains(link.scheme?.lowercased() ?? ""), link.host != nil {
                 let dateText = [current["pubdate"], current["published"], current["updated"], current["dc:date"], current["date"]]
                     .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
                     .first { !$0.isEmpty } ?? ""
@@ -547,27 +508,19 @@ final class RSSParser: NSObject, XMLParserDelegate {
                     .first { !$0.isEmpty }
                 let image = imageString
                     .flatMap { URL(string: $0, relativeTo: feedURL)?.absoluteURL }
-                    .flatMap { url in
-                        ["http", "https"].contains(url.scheme?.lowercased() ?? "") && url.host != nil ? url : nil
-                    }
+                    .flatMap { url in ["http", "https"].contains(url.scheme?.lowercased() ?? "") && url.host != nil ? url : nil }
                 let suppliedID = [current["guid"], current["id"]]
                     .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
                     .first { !$0.isEmpty }
                 let stableID = suppliedID ?? link.absoluteString
                 let feedNamespace = feedURL.map { FeedStore.normalizedFeedURL($0) } ?? source
                 let scopedID = "\(feedNamespace)|\(stableID)"
-
-                items.append(NewsArticle(
-                    id: scopedID, title: title, summary: summary, link: link,
-                    source: source, publishedAt: date, imageURL: image
-                ))
+                items.append(NewsArticle(id: scopedID, title: title, summary: summary, link: link, source: source, publishedAt: date, imageURL: image))
             }
-
             insideItem = false
             linkAttributeDepths.removeAll()
             current = [:]
         }
-
         if !elementStack.isEmpty {
             linkAttributeDepths.remove(elementStack.count - 1)
             elementStack.removeLast()
@@ -580,17 +533,13 @@ final class RSSParser: NSObject, XMLParserDelegate {
         if let date = iso.date(from: text) { return date }
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let date = iso.date(from: text) { return date }
-
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
         for format in [
-            "EEE, dd MMM yyyy HH:mm:ss Z",
-            "EEE, d MMM yyyy HH:mm:ss Z",
-            "EEE, dd MMM yyyy HH:mm:ss zzz",
-            "EEE, d MMM yyyy HH:mm:ss zzz",
-            "EEE, dd MMM yyyy HH:mm Z",
-            "EEE, d MMM yyyy HH:mm Z",
+            "EEE, dd MMM yyyy HH:mm:ss Z", "EEE, d MMM yyyy HH:mm:ss Z",
+            "EEE, dd MMM yyyy HH:mm:ss zzz", "EEE, d MMM yyyy HH:mm:ss zzz",
+            "EEE, dd MMM yyyy HH:mm Z", "EEE, d MMM yyyy HH:mm Z",
             "yyyy-MM-dd'T'HH:mm:ssZ"
         ] {
             formatter.dateFormat = format
@@ -600,9 +549,7 @@ final class RSSParser: NSObject, XMLParserDelegate {
     }
 
     private static func isImageAttachment(_ rawURL: String, type: String?, medium: String?) -> Bool {
-        if medium?.lowercased() == "image" || type?.lowercased().hasPrefix("image/") == true {
-            return true
-        }
+        if medium?.lowercased() == "image" || type?.lowercased().hasPrefix("image/") == true { return true }
         guard let components = URLComponents(string: rawURL),
               let pathExtension = components.url?.pathExtension.lowercased() else { return false }
         return ["avif", "gif", "jpeg", "jpg", "png", "webp", "heic"].contains(pathExtension)
@@ -666,13 +613,8 @@ final class OPMLParser: NSObject, XMLParserDelegate {
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .first { !$0.isEmpty }
         let declaresFeedURL = attribute("xmlUrl", in: attributeDict) != nil || attribute("url", in: attributeDict) != nil
-
         if let feedURL {
-            feeds.append(OPMLFeed(
-                title: title,
-                url: feedURL,
-                category: folderStack.joined(separator: " / ")
-            ))
+            feeds.append(OPMLFeed(title: title, url: feedURL, category: folderStack.joined(separator: " / ")))
             outlineIsFolder.append(false)
         } else if declaresFeedURL {
             invalid += 1
@@ -691,16 +633,12 @@ final class OPMLParser: NSObject, XMLParserDelegate {
     func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
         guard elementName.lowercased() == "outline" else { return }
         guard let wasFolder = outlineIsFolder.popLast() else { return }
-        if wasFolder, !folderStack.isEmpty {
-            folderStack.removeLast()
-        }
+        if wasFolder, !folderStack.isEmpty { folderStack.removeLast() }
     }
 
     private func attribute(_ name: String, in attributes: [String: String]) -> String? {
         attributes.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
     }
 
-    func parser(_ parser: XMLParser, validationErrorOccurred validationError: Error) {
-        invalid += 1
-    }
+    func parser(_ parser: XMLParser, validationErrorOccurred validationError: Error) { invalid += 1 }
 }
