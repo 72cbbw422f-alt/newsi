@@ -279,25 +279,43 @@ final class FeedStore: ObservableObject {
     private func merge(_ incoming: [NewsArticle]) {
         var existing: [String: NewsArticle] = [:]
         var legacyIDsBySourceAndLink: [String: String] = [:]
+        var idsByArticleLink: [String: String] = [:]
+
         for article in articles {
             existing[article.id] = article
             let legacyKey = Self.articleIdentityKey(source: article.source, link: article.link)
             legacyIDsBySourceAndLink[legacyKey] = article.id
+            idsByArticleLink[Self.articleLinkKey(article.link)] = article.id
         }
 
         for item in incoming {
             let legacyKey = Self.articleIdentityKey(source: item.source, link: item.link)
-            let matchingID = existing[item.id] != nil ? item.id : legacyIDsBySourceAndLink[legacyKey]
+            let linkKey = Self.articleLinkKey(item.link)
+            let exactMatch = existing[item.id] != nil
+            let sameSourceMatch = legacyIDsBySourceAndLink[legacyKey]
+            let matchingID = exactMatch ? item.id : (sameSourceMatch ?? idsByArticleLink[linkKey])
+
+            // The same article can be syndicated into several feeds. Keep one
+            // copy instead of showing duplicate cards in the combined timeline.
+            if !exactMatch, sameSourceMatch == nil, idsByArticleLink[linkKey] != nil {
+                continue
+            }
+
             if let matchingID, let old = existing.removeValue(forKey: matchingID) {
-                existing[item.id] = NewsArticle(
-                    id: item.id, title: item.title, summary: item.summary,
-                    link: item.link, source: item.source, publishedAt: item.publishedAt,
-                    imageURL: item.imageURL ?? old.imageURL,
+                let migratedID = exactMatch || sameSourceMatch != nil ? item.id : old.id
+                let merged = NewsArticle(
+                    id: migratedID, title: item.title, summary: item.summary,
+                    link: item.link, source: sameSourceMatch == nil && !exactMatch ? old.source : item.source,
+                    publishedAt: item.publishedAt, imageURL: item.imageURL ?? old.imageURL,
                     isRead: old.isRead, isSaved: old.isSaved
                 )
-                legacyIDsBySourceAndLink[legacyKey] = item.id
+                existing[migratedID] = merged
+                legacyIDsBySourceAndLink[legacyKey] = migratedID
+                idsByArticleLink[linkKey] = migratedID
             } else {
                 existing[item.id] = item
+                legacyIDsBySourceAndLink[legacyKey] = item.id
+                idsByArticleLink[linkKey] = item.id
             }
         }
 
@@ -310,6 +328,16 @@ final class FeedStore: ObservableObject {
 
     private static func articleIdentityKey(source: String, link: URL) -> String {
         "\(source.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current))|\(link.absoluteString)"
+    }
+
+    private static func articleLinkKey(_ link: URL) -> String {
+        guard var components = URLComponents(url: link, resolvingAgainstBaseURL: false) else {
+            return link.absoluteString
+        }
+        components.scheme = components.scheme?.lowercased()
+        components.host = components.host?.lowercased()
+        components.fragment = nil
+        return components.string ?? link.absoluteString
     }
 
     private func load() {
