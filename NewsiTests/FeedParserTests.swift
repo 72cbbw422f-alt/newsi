@@ -291,6 +291,46 @@ final class FeedParserTests: XCTestCase {
         XCTAssertFalse(store.articles.first?.isRead ?? true)
     }
     @MainActor
+    func testOPMLImportSkipsExistingURLsAndPersistsNewFeeds() throws {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiOPMLImportTests-\\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiOPMLImportTests.\\(identifier)")!
+        let store = FeedStore(storageDirectory: directory, defaults: defaults)
+        store.addFeed(
+            title: "Existing source",
+            urlString: "https://example.com/existing.xml",
+            category: "Original"
+        )
+
+        let opml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <opml version="2.0">
+          <body>
+            <outline text="Imported">
+              <outline text="Duplicate" xmlUrl="HTTPS://EXAMPLE.COM/existing.xml#section"/>
+              <outline text="New source" xmlUrl="https://news.example.com/feed.xml"/>
+            </outline>
+          </body>
+        </opml>
+        """
+
+        let result = try store.importOPML(data: Data(opml.utf8))
+
+        XCTAssertEqual(result.imported, 1)
+        XCTAssertEqual(result.duplicates, 1)
+        XCTAssertEqual(result.invalid, 0)
+        XCTAssertEqual(store.feeds.count, 4)
+        XCTAssertTrue(store.hasFeed(urlString: "https://news.example.com/feed.xml"))
+        XCTAssertEqual(store.feeds.first(where: { $0.url.host == "news.example.com" })?.category, "Imported")
+
+        let relaunchedStore = FeedStore(storageDirectory: directory, defaults: defaults)
+        XCTAssertEqual(relaunchedStore.feeds.count, 4)
+        XCTAssertTrue(relaunchedStore.hasFeed(urlString: "https://example.com/existing.xml"))
+        XCTAssertTrue(relaunchedStore.hasFeed(urlString: "https://news.example.com/feed.xml"))
+    }
+
+    @MainActor
     func testFeedsAndSavedArticlesSurviveStoreRecreation() {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
