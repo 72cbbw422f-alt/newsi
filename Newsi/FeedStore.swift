@@ -60,7 +60,10 @@ final class FeedStore: ObservableObject {
     private let defaults = UserDefaults.standard
     private let feedsKey = "newsi.feeds.v1"
     private let articlesKey = "newsi.articles.v1"
+    private let feedsFallbackKey = "newsi.feeds.fileFallback.v1"
+    private let articlesFallbackKey = "newsi.articles.fileFallback.v1"
     private let articleLimit = 500
+    private var searchIndex: [String: String] = [:]
 
     private var storageDirectory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -89,6 +92,23 @@ final class FeedStore: ObservableObject {
 
     var savedArticles: [NewsArticle] { articles.filter { $0.isSaved } }
     var unreadArticles: [NewsArticle] { articles.filter { !$0.isRead } }
+
+    func matchesSearch(_ article: NewsArticle, query: String) -> Bool {
+        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        guard !normalizedQuery.isEmpty else { return true }
+        return searchIndex[article.id]?.contains(normalizedQuery) ?? false
+    }
+
+    private func rebuildSearchIndex() {
+        var updated: [String: String] = [:]
+        updated.reserveCapacity(articles.count)
+        for article in articles {
+            updated[article.id] = "\\(article.title) \\(article.source) \\(article.plainSummary)"
+                .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        }
+        searchIndex = updated
+    }
 
     func markRead(_ article: NewsArticle) {
         update(article) { $0.isRead = true }
@@ -258,24 +278,36 @@ final class FeedStore: ObservableObject {
             .sorted { $0.publishedAt > $1.publishedAt }
             .prefix(articleLimit)
             .map { $0 }
+        rebuildSearchIndex()
     }
 
     private func load() {
-        if let decoded: [NewsFeed] = loadJSON(from: feedsFileURL) {
+        if defaults.bool(forKey: feedsFallbackKey),
+           let data = defaults.data(forKey: feedsKey),
+           let decoded = try? JSONDecoder().decode([NewsFeed].self, from: data) {
+            feeds = decoded
+            if writeJSON(data, to: feedsFileURL) { defaults.removeObject(forKey: feedsFallbackKey) }
+        } else if let decoded: [NewsFeed] = loadJSON(from: feedsFileURL) {
             feeds = decoded
         } else if let data = defaults.data(forKey: feedsKey),
                   let decoded = try? JSONDecoder().decode([NewsFeed].self, from: data) {
             feeds = decoded
-            writeJSON(data, to: feedsFileURL)
+            if !writeJSON(data, to: feedsFileURL) { defaults.set(true, forKey: feedsFallbackKey) }
         }
 
-        if let decoded: [NewsArticle] = loadJSON(from: articlesFileURL) {
+        if defaults.bool(forKey: articlesFallbackKey),
+           let data = defaults.data(forKey: articlesKey),
+           let decoded = try? JSONDecoder().decode([NewsArticle].self, from: data) {
+            articles = decoded.sorted { $0.publishedAt > $1.publishedAt }
+            if writeJSON(data, to: articlesFileURL) { defaults.removeObject(forKey: articlesFallbackKey) }
+        } else if let decoded: [NewsArticle] = loadJSON(from: articlesFileURL) {
             articles = decoded.sorted { $0.publishedAt > $1.publishedAt }
         } else if let data = defaults.data(forKey: articlesKey),
                   let decoded = try? JSONDecoder().decode([NewsArticle].self, from: data) {
             articles = decoded.sorted { $0.publishedAt > $1.publishedAt }
-            writeJSON(data, to: articlesFileURL)
+            if !writeJSON(data, to: articlesFileURL) { defaults.set(true, forKey: articlesFallbackKey) }
         }
+        rebuildSearchIndex()
     }
 
     private func loadJSON<Value: Decodable>(from url: URL) -> Value? {
@@ -300,15 +332,21 @@ final class FeedStore: ObservableObject {
 
     private func saveFeeds() {
         guard let data = try? JSONEncoder().encode(feeds) else { return }
-        if !writeJSON(data, to: feedsFileURL) {
+        if writeJSON(data, to: feedsFileURL) {
+            defaults.removeObject(forKey: feedsFallbackKey)
+        } else {
             defaults.set(data, forKey: feedsKey)
+            defaults.set(true, forKey: feedsFallbackKey)
         }
     }
 
     private func saveArticles() {
         guard let data = try? JSONEncoder().encode(articles) else { return }
-        if !writeJSON(data, to: articlesFileURL) {
+        if writeJSON(data, to: articlesFileURL) {
+            defaults.removeObject(forKey: articlesFallbackKey)
+        } else {
             defaults.set(data, forKey: articlesKey)
+            defaults.set(true, forKey: articlesFallbackKey)
         }
     }
 }
