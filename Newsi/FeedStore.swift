@@ -201,7 +201,7 @@ final class FeedStore: ObservableObject {
         return feeds.contains { Self.normalizedFeedURL($0.url) == key }
     }
 
-    private static func normalizedFeedURL(_ url: URL) -> String {
+    fileprivate static func normalizedFeedURL(_ url: URL) -> String {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             return url.absoluteString
         }
