@@ -338,6 +338,18 @@ private struct ArticleReaderView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
+                    if currentArticle.isRead {
+                        store.markUnread(currentArticle)
+                    } else {
+                        store.markRead(currentArticle)
+                    }
+                } label: {
+                    Image(systemName: currentArticle.isRead ? "envelope.badge" : "envelope.open")
+                }
+                .accessibilityLabel(currentArticle.isRead ? "Markera som oläst" : "Markera som läst")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
                     store.toggleSaved(currentArticle)
                 } label: {
                     Image(systemName: currentArticle.isSaved ? "bookmark.fill" : "bookmark")
