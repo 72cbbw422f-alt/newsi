@@ -282,10 +282,24 @@ final class FeedStore: ObservableObject {
         var idsByArticleLink: [String: String] = [:]
 
         for article in articles {
-            existing[article.id] = article
             let legacyKey = Self.articleIdentityKey(source: article.source, link: article.link)
+            let linkKey = Self.articleLinkKey(article.link)
+
+            if let retainedID = idsByArticleLink[linkKey],
+               var retained = existing[retainedID] {
+                // Clean up duplicates already present in the persisted cache.
+                // Keep the article unread if either copy was unread, and never
+                // lose a saved state or an available image.
+                retained.isRead = retained.isRead && article.isRead
+                retained.isSaved = retained.isSaved || article.isSaved
+                if retained.imageURL == nil { retained = Self.article(retained, using: article) }
+                existing[retainedID] = retained
+                continue
+            }
+
+            existing[article.id] = article
             legacyIDsBySourceAndLink[legacyKey] = article.id
-            idsByArticleLink[Self.articleLinkKey(article.link)] = article.id
+            idsByArticleLink[linkKey] = article.id
         }
 
         for item in incoming {
@@ -337,6 +351,15 @@ final class FeedStore: ObservableObject {
         let recentArticles = Array(sortedArticles.filter { !$0.isSaved }.prefix(articleLimit))
         articles = (savedArticles + recentArticles).sorted { $0.publishedAt > $1.publishedAt }
         rebuildSearchIndex()
+    }
+
+    private static func article(_ retained: NewsArticle, using duplicate: NewsArticle) -> NewsArticle {
+        NewsArticle(
+            id: retained.id, title: retained.title, summary: retained.summary,
+            link: retained.link, source: retained.source, publishedAt: retained.publishedAt,
+            imageURL: retained.imageURL ?? duplicate.imageURL,
+            isRead: retained.isRead, isSaved: retained.isSaved
+        )
     }
 
     private static func articleIdentityKey(source: String, link: URL) -> String {
