@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject private var store: FeedStore
@@ -362,6 +363,9 @@ private struct RecommendedFeedRow: View {
 private struct SourcesView: View {
     @EnvironmentObject private var store: FeedStore
     @State private var showAdd = false
+    @State private var showImport = false
+    @State private var showImportResult = false
+    @State private var importMessage = ""
 
     var body: some View {
         List {
@@ -380,12 +384,38 @@ private struct SourcesView: View {
                     }
                 }
             }
+            Section("Flytta prenumerationer") {
+                Button { showImport = true } label: {
+                    Label("Importera OPML från Reeder", systemImage: "square.and.arrow.down")
+                }
+                Text("Importera alla RSS-flöden från en OPML-export. Mappar och kategorier följer med där de finns i filen.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Button { showAdd = true } label: {
                 Label("Lägg till RSS-källa", systemImage: "plus")
             }
         }
         .scrollContentBackground(.hidden)
         .sheet(isPresented: $showAdd) { AddFeedView() }
+        .fileImporter(isPresented: $showImport, allowedContentTypes: [.xml, .plainText]) { result in
+            do {
+                let url = try result.get()
+                let hasAccess = url.startAccessingSecurityScopedResource()
+                defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
+                let data = try Data(contentsOf: url)
+                let summary = try store.importOPML(data: data)
+                importMessage = "Importerade: \(summary.imported)\nRedan fanns: \(summary.duplicates)\nKunde inte läsas: \(summary.invalid)"
+            } catch {
+                importMessage = "Importen misslyckades: \(error.localizedDescription)"
+            }
+            showImportResult = true
+        }
+        .alert("OPML-import", isPresented: $showImportResult) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(importMessage)
+        }
     }
 }
 
