@@ -149,8 +149,6 @@ final class FeedParserTests: XCTestCase {
         XCTAssertTrue(secondFeed?.first?.id.contains("story-123") == true)
     }
 
-
-    @MainActor
     @MainActor
     private func makeIsolatedStore() -> FeedStore {
         let identifier = UUID().uuidString
@@ -160,6 +158,7 @@ final class FeedParserTests: XCTestCase {
         return FeedStore(storageDirectory: directory, defaults: defaults)
     }
 
+    @MainActor
     func testMergeDeduplicatesSyndicatedArticleAndPreservesSavedState() {
         let store = makeIsolatedStore()
         let articleURL = URL(string: "https://example.com/shared-story")!
@@ -231,5 +230,4 @@ final class FeedParserTests: XCTestCase {
         XCTAssertEqual(store.articles.count, 1)
         XCTAssertFalse(store.articles.first?.isRead ?? true)
     }
-
 }
