@@ -283,26 +283,33 @@ final class FeedStore: ObservableObject {
         return try? JSONDecoder().decode(Value.self, from: data)
     }
 
-    private func writeJSON(_ data: Data, to url: URL) {
+    @discardableResult
+    private func writeJSON(_ data: Data, to url: URL) -> Bool {
         do {
             try FileManager.default.createDirectory(
                 at: storageDirectory,
                 withIntermediateDirectories: true
             )
             try data.write(to: url, options: .atomic)
+            return true
         } catch {
             NSLog("Newsi storage write failed for %@: %@", url.lastPathComponent, error.localizedDescription)
+            return false
         }
     }
 
     private func saveFeeds() {
         guard let data = try? JSONEncoder().encode(feeds) else { return }
-        writeJSON(data, to: feedsFileURL)
+        if !writeJSON(data, to: feedsFileURL) {
+            defaults.set(data, forKey: feedsKey)
+        }
     }
 
     private func saveArticles() {
         guard let data = try? JSONEncoder().encode(articles) else { return }
-        writeJSON(data, to: articlesFileURL)
+        if !writeJSON(data, to: articlesFileURL) {
+            defaults.set(data, forKey: articlesKey)
+        }
     }
 }
 
