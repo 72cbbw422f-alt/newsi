@@ -1,0 +1,255 @@
+import SwiftUI
+
+struct ContentView: View {
+    @EnvironmentObject private var store: FeedStore
+    @State private var selection = "För dig"
+    @State private var searchText = ""
+
+    private let tabs = ["För dig", "Upptäck", "Sparat", "Källor"]
+
+    private var visibleArticles: [NewsArticle] {
+        let base = selection == "Sparat" ? store.savedArticles : store.articles
+        guard !searchText.isEmpty else { return base }
+        return base.filter { $0.title.localizedCaseInsensitiveContains(searchText) || $0.source.localizedCaseInsensitiveContains(searchText) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                header
+                if selection == "Upptäck" {
+                    DiscoverView()
+                } else if selection == "Källor" {
+                    SourcesView()
+                } else {
+                    articleList
+                }
+            }
+            .background(Color(red: 0.97, green: 0.97, blue: 0.95))
+            .toolbar(.hidden, for: .navigationBar)
+        }
+        .task {
+            if store.articles.isEmpty { await store.refresh() }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("newsi")
+                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .tracking(-1.2)
+                    .foregroundStyle(Color(red: 0.16, green: 0.31, blue: 0.49))
+                Spacer()
+                Button {
+                    Task { await store.refresh() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(10)
+                        .background(.white, in: Circle())
+                }
+                .accessibilityLabel("Uppdatera nyheter")
+            }
+            HStack(spacing: 8) {
+                ForEach(tabs, id: \.self) { tab in
+                    Button { selection = tab } label: {
+                        Text(tab)
+                            .font(.system(size: 14, weight: selection == tab ? .semibold : .medium))
+                            .foregroundStyle(selection == tab ? .white : Color.primary.opacity(0.68))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 9)
+                            .background(selection == tab ? Color(red: 0.20, green: 0.38, blue: 0.57) : .white, in: Capsule())
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 14)
+        .background(Color(red: 0.97, green: 0.97, blue: 0.95))
+    }
+
+    private var articleList: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text(selection == "Sparat" ? "Läs senare" : "Senaste nytt")
+                        .font(.system(size: 23, weight: .bold, design: .rounded))
+                    Spacer()
+                    Text("\(visibleArticles.count) artiklar")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.top, 8)
+                ForEach(visibleArticles) { article in
+                    ArticleCard(article: article)
+                }
+                if visibleArticles.isEmpty {
+                    ContentUnavailableView(selection == "Sparat" ? "Inget sparat ännu" : "Ditt flöde är tomt", systemImage: "newspaper", description: Text("Lägg till nyhetskällor eller uppdatera flödet för att komma igång."))
+                        .padding(.top, 50)
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 30)
+        }
+        .refreshable { await store.refresh() }
+        .searchable(text: $searchText, prompt: "Sök artiklar")
+    }
+}
+
+private struct ArticleCard: View {
+    @EnvironmentObject private var store: FeedStore
+    let article: NewsArticle
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            if let imageURL = article.imageURL {
+                AsyncImage(url: imageURL) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        Rectangle().fill(Color.gray.opacity(0.10))
+                            .overlay(Image(systemName: "newspaper").foregroundStyle(.tertiary))
+                    }
+                }
+                .frame(height: 180)
+                .clipped()
+                .clipShape(RoundedRectangle(cornerRadius: 13))
+            }
+            HStack(spacing: 7) {
+                Text(article.source.uppercased())
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.8)
+                    .foregroundStyle(Color(red: 0.20, green: 0.40, blue: 0.61))
+                Text("·")
+                Text(article.publishedAt, style: .relative)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+            Text(article.title)
+                .font(.system(size: 19, weight: .bold, design: .serif))
+                .foregroundStyle(Color.primary.opacity(0.9))
+                .fixedSize(horizontal: false, vertical: true)
+            if !article.summary.isEmpty {
+                Text(article.summary.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression))
+                    .font(.system(size: 14))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+            }
+            HStack {
+                Link("Läs artikeln", destination: article.link)
+                    .font(.system(size: 13, weight: .semibold))
+                Spacer()
+                Button { store.toggleSaved(article) } label: {
+                    Image(systemName: article.isSaved ? "bookmark.fill" : "bookmark")
+                        .foregroundStyle(Color(red: 0.20, green: 0.38, blue: 0.57))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(15)
+        .background(.white, in: RoundedRectangle(cornerRadius: 18))
+        .overlay(alignment: .leading) {
+            if !article.isRead {
+                Capsule().fill(Color(red: 0.30, green: 0.53, blue: 0.73)).frame(width: 3).padding(.vertical, 15)
+            }
+        }
+    }
+}
+
+private struct DiscoverView: View {
+    private let categories = [("Sverige", "globe.europe.africa", "Nyheter från svenska redaktioner"), ("Teknik", "desktopcomputer", "Digital utveckling och innovation"), ("Apple", "apple.logo", "Nyheter från Apple-världen"), ("Vetenskap", "atom", "Forskning och upptäckter"), ("Världen", "newspaper", "Internationella nyheter")]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Upptäck")
+                    .font(.system(size: 25, weight: .bold, design: .rounded))
+                Text("Hitta källor som passar dina intressen.")
+                    .foregroundStyle(.secondary)
+                ForEach(categories, id: \.0) { item in
+                    HStack(spacing: 14) {
+                        Image(systemName: item.1)
+                            .font(.system(size: 22))
+                            .foregroundStyle(Color(red: 0.20, green: 0.38, blue: 0.57))
+                            .frame(width: 52, height: 52)
+                            .background(Color(red: 0.91, green: 0.94, blue: 0.96), in: RoundedRectangle(cornerRadius: 14))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(item.0).font(.system(size: 17, weight: .semibold))
+                            Text(item.2).font(.system(size: 13)).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                    }
+                    .padding(13)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 16))
+                }
+            }
+            .padding(20)
+        }
+    }
+}
+
+private struct SourcesView: View {
+    @EnvironmentObject private var store: FeedStore
+    @State private var showAdd = false
+
+    var body: some View {
+        List {
+            Section("Dina nyhetskällor") {
+                ForEach(store.feeds) { feed in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(feed.title).font(.body.weight(.medium))
+                            Text(feed.category).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Toggle("Aktiv", isOn: Binding(get: { feed.isEnabled }, set: { value in
+                            if let index = store.feeds.firstIndex(of: feed) { store.feeds[index].isEnabled = value }
+                        }))
+                        .labelsHidden()
+                    }
+                }
+            }
+            Button { showAdd = true } label: {
+                Label("Lägg till RSS-källa", systemImage: "plus")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .sheet(isPresented: $showAdd) { AddFeedView() }
+    }
+}
+
+private struct AddFeedView: View {
+    @EnvironmentObject private var store: FeedStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var url = ""
+    @State private var category = "Nyheter"
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Namn på källa", text: $title)
+                TextField("RSS-adress", text: $url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                Picker("Kategori", selection: $category) {
+                    ForEach(["Nyheter", "Teknik", "Apple", "Vetenskap", "Övrigt"], id: \.self) { Text($0) }
+                }
+            }
+            .navigationTitle("Ny RSS-källa")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Lägg till") {
+                        store.addFeed(title: title, urlString: url, category: category)
+                        dismiss()
+                    }
+                    .disabled(URL(string: url)?.scheme == nil)
+                }
+            }
+        }
+    }
+}
