@@ -124,7 +124,7 @@ private struct ArticleCard: View {
         VStack(alignment: .leading, spacing: 11) {
             NavigationLink(value: article) {
                 VStack(alignment: .leading, spacing: 11) {
-                    if let imageURL = article.imageURL {
+                    if let imageURL = currentArticle.imageURL {
                         AsyncImage(url: imageURL) { phase in
                             if let image = phase.image {
                                 image.resizable().scaledToFill()
@@ -139,7 +139,7 @@ private struct ArticleCard: View {
                         .clipShape(RoundedRectangle(cornerRadius: 13))
                     }
                     HStack(spacing: 7) {
-                        Text(article.source.uppercased())
+                        Text(currentArticle.source.uppercased())
                             .font(.system(size: 10, weight: .bold))
                             .tracking(0.8)
                             .foregroundStyle(Color(red: 0.20, green: 0.40, blue: 0.61))
@@ -154,12 +154,12 @@ private struct ArticleCard: View {
                                 .foregroundStyle(.tertiary)
                         }
                     }
-                    Text(article.title)
+                    Text(currentArticle.title)
                         .font(.system(size: 19, weight: .bold, design: .serif))
                         .foregroundStyle(Color.primary.opacity(0.9))
                         .fixedSize(horizontal: false, vertical: true)
-                    if !article.plainSummary.isEmpty {
-                        Text(article.plainSummary)
+                    if !currentArticle.plainSummary.isEmpty {
+                        Text(currentArticle.plainSummary)
                             .font(.system(size: 14))
                             .foregroundStyle(.secondary)
                             .lineLimit(3)
@@ -198,6 +198,10 @@ private struct ArticleReaderView: View {
     @Environment(\.openURL) private var openURL
     let article: NewsArticle
 
+    private var currentArticle: NewsArticle {
+        store.articles.first(where: { $0.id == article.id }) ?? article
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -223,7 +227,7 @@ private struct ArticleReaderView: View {
                     Text(article.title)
                         .font(.system(size: 29, weight: .bold, design: .serif))
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(article.publishedAt.formatted(date: .long, time: .shortened))
+                    Text(currentArticle.publishedAt.formatted(date: .long, time: .shortened))
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
@@ -241,7 +245,7 @@ private struct ArticleReaderView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Button {
-                        openURL(article.link)
+                        openURL(currentArticle.link)
                     } label: {
                         Label("Läs hos \(article.source)", systemImage: "safari")
                             .font(.system(size: 15, weight: .semibold))
@@ -267,12 +271,12 @@ private struct ArticleReaderView: View {
                 Button {
                     store.toggleSaved(article)
                 } label: {
-                    Image(systemName: article.isSaved ? "bookmark.fill" : "bookmark")
+                    Image(systemName: currentArticle.isSaved ? "bookmark.fill" : "bookmark")
                 }
                 .accessibilityLabel(article.isSaved ? "Ta bort sparad artikel" : "Spara artikel")
             }
         }
-        .onAppear { store.markRead(article) }
+        .onAppear { store.markRead(currentArticle) }
     }
 }
 
