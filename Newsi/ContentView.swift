@@ -398,7 +398,10 @@ private struct SourcesView: View {
         }
         .scrollContentBackground(.hidden)
         .sheet(isPresented: $showAdd) { AddFeedView() }
-        .fileImporter(isPresented: $showImport, allowedContentTypes: [.xml, .plainText]) { result in
+        .fileImporter(
+            isPresented: $showImport,
+            allowedContentTypes: [UTType(filenameExtension: "opml") ?? .xml, .xml, .plainText]
+        ) { result in
             do {
                 let url = try result.get()
                 let hasAccess = url.startAccessingSecurityScopedResource()
