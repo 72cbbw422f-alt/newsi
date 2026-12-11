@@ -537,12 +537,15 @@ private final class RSSParser: NSObject, XMLParserDelegate {
     }
 
     private static func imageFromHTML(_ html: String) -> String? {
-        guard let range = html.range(of: "<img[^>]+src=[\"']([^\"']+)[\"']", options: [.regularExpression, .caseInsensitive]) else { return nil }
+        guard let range = html.range(of: "<img\\b[^>]*\\ssrc\\s*=\\s*[\"']([^\"']+)[\"']", options: [.regularExpression, .caseInsensitive]) else { return nil }
         let tag = String(html[range])
-        let pattern = "src=[\"']([^\"']+)[\"']"
+        let pattern = "\\ssrc\\s*=\\s*[\"']([^\"']+)[\"']"
         guard let capture = tag.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else { return nil }
-        return String(tag[capture]).replacingOccurrences(of: "src=", with: "").trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+        return String(tag[capture])
+            .replacingOccurrences(of: "(?i)^\\s*src\\s*=\\s*", with: "", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
     }
+}
 }
 
 private struct OPMLFeed {
