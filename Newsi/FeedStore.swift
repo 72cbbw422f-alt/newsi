@@ -289,7 +289,7 @@ final class FeedStore: ObservableObject {
         }
         let sortedArticles = existing.values.sorted { $0.publishedAt > $1.publishedAt }
         let savedArticles = sortedArticles.filter(\.isSaved)
-        let recentArticles = sortedArticles.filter { !$0.isSaved }.prefix(articleLimit)
+        let recentArticles = Array(sortedArticles.filter { !$0.isSaved }.prefix(articleLimit))
         articles = (savedArticles + recentArticles).sorted { $0.publishedAt > $1.publishedAt }
         rebuildSearchIndex()
     }
