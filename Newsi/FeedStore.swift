@@ -387,7 +387,7 @@ private final class RSSParser: NSObject, XMLParserDelegate {
     private var current: [String: String] = [:]
     private var elementStack: [String] = []
     private var insideItem = false
-    private var linkFromAttribute = false
+    private var linkAttributeDepths: Set<Int> = []
     private var source = ""
     private var feedURL: URL?
     private var rootElement = ""
@@ -412,7 +412,7 @@ private final class RSSParser: NSObject, XMLParserDelegate {
         }
         if name == "item" || name == "entry" {
             insideItem = true
-            linkFromAttribute = false
+            linkAttributeDepths.removeAll()
             current = [:]
         }
         if insideItem && name == "media:thumbnail" {
@@ -431,7 +431,7 @@ private final class RSSParser: NSObject, XMLParserDelegate {
                 let rel = attributeDict["rel"]?.lowercased() ?? "alternate"
                 if rel == "alternate" || current["link"] == nil {
                     current["link"] = href
-                    linkFromAttribute = true
+                    linkAttributeDepths.insert(elementStack.count - 1)
                 }
             }
         }
@@ -439,16 +439,16 @@ private final class RSSParser: NSObject, XMLParserDelegate {
 
     func parser(_ parser: XMLParser, foundCharacters string: String) {
         guard insideItem else { return }
-        for name in elementStack where name != "item" && name != "entry" {
-            if name == "link" && linkFromAttribute { continue }
+        for (index, name) in elementStack.enumerated() where name != "item" && name != "entry" {
+            if name == "link" && linkAttributeDepths.contains(index) { continue }
             current[name, default: ""] += string
         }
     }
 
     func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) {
         guard insideItem, let value = String(data: CDATABlock, encoding: .utf8) else { return }
-        for name in elementStack where name != "item" && name != "entry" {
-            if name == "link" && linkFromAttribute { continue }
+        for (index, name) in elementStack.enumerated() where name != "item" && name != "entry" {
+            if name == "link" && linkAttributeDepths.contains(index) { continue }
             current[name, default: ""] += value
         }
     }
@@ -492,11 +492,12 @@ private final class RSSParser: NSObject, XMLParserDelegate {
             }
 
             insideItem = false
-            linkFromAttribute = false
+            linkAttributeDepths.removeAll()
             current = [:]
         }
 
         if !elementStack.isEmpty {
+            linkAttributeDepths.remove(elementStack.count - 1)
             elementStack.removeLast()
         }
     }
