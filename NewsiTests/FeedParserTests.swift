@@ -230,4 +230,38 @@ final class FeedParserTests: XCTestCase {
         XCTAssertEqual(store.articles.count, 1)
         XCTAssertFalse(store.articles.first?.isRead ?? true)
     }
+    @MainActor
+    func testFeedsAndSavedArticlesSurviveStoreRecreation() {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiPersistenceTests-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiPersistenceTests.\(identifier)")!
+        let firstStore = FeedStore(storageDirectory: directory, defaults: defaults)
+
+        firstStore.addFeed(
+            title: "Persistence source",
+            urlString: "https://example.com/persistence.xml",
+            category: "Test"
+        )
+
+        let article = NewsArticle(
+            id: "persistence-feed|article-1",
+            title: "Persistent headline",
+            summary: "Persistent summary",
+            link: URL(string: "https://example.com/persistent-story")!,
+            source: "Persistence source",
+            publishedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            imageURL: nil
+        )
+        firstStore.merge([article])
+        firstStore.toggleSaved(article)
+
+        let relaunchedStore = FeedStore(storageDirectory: directory, defaults: defaults)
+
+        XCTAssertTrue(relaunchedStore.hasFeed(urlString: "https://example.com/persistence.xml"))
+        XCTAssertEqual(relaunchedStore.savedArticles.count, 1)
+        XCTAssertEqual(relaunchedStore.savedArticles.first?.title, "Persistent headline")
+        XCTAssertTrue(relaunchedStore.savedArticles.first?.isSaved == true)
+    }
+
 }
