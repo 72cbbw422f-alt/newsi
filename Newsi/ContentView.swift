@@ -367,20 +367,33 @@ private struct SourcesView: View {
     @State private var showImportResult = false
     @State private var importMessage = ""
 
+    private var feedCategories: [String] {
+        Array(Set(store.feeds.map(\.category))).sorted {
+            $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+        }
+    }
+
     var body: some View {
         List {
-            Section("Dina nyhetskällor") {
-                ForEach(store.feeds) { feed in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(feed.title).font(.body.weight(.medium))
-                            Text(feed.category).font(.caption).foregroundStyle(.secondary)
+            ForEach(feedCategories, id: \.self) { category in
+                Section(category) {
+                    ForEach(store.feeds.filter { $0.category == category }.sorted {
+                        $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
+                    }) { feed in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(feed.title).font(.body.weight(.medium))
+                                Text(feed.url.host ?? feed.url.absoluteString)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                            Toggle("Aktiv", isOn: Binding(get: { feed.isEnabled }, set: { value in
+                                store.setFeed(feed, enabled: value)
+                            }))
+                            .labelsHidden()
                         }
-                        Spacer()
-                        Toggle("Aktiv", isOn: Binding(get: { feed.isEnabled }, set: { value in
-                            store.setFeed(feed, enabled: value)
-                        }))
-                        .labelsHidden()
                     }
                 }
             }
