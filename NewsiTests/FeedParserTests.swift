@@ -17,9 +17,7 @@ final class FeedParserTests: XCTestCase {
           </entry>
         </feed>
         """
-
         let articles = RSSParser.parse(data: Data(xml.utf8), source: "Example", feedURL: feedURL)
-
         XCTAssertEqual(articles?.count, 1)
         XCTAssertEqual(articles?.first?.link.absoluteString, "https://example.com/story")
         XCTAssertEqual(articles?.first?.title, "Atom story")
@@ -28,19 +26,9 @@ final class FeedParserTests: XCTestCase {
     func testRSSNestedDescriptionRetainsReadableText() {
         let xml = """
         <?xml version="1.0" encoding="utf-8"?>
-        <rss version="2.0">
-          <channel>
-            <item>
-              <title>Nested story</title>
-              <link>https://example.com/nested</link>
-              <description><![CDATA[<p>First paragraph</p><div>Second paragraph</div>]]></description>
-            </item>
-          </channel>
-        </rss>
+        <rss version="2.0"><channel><item><title>Nested story</title><link>https://example.com/nested</link><description><![CDATA[<p>First paragraph</p><div>Second paragraph</div>]]></description></item></channel></rss>
         """
-
         let articles = RSSParser.parse(data: Data(xml.utf8), source: "Example", feedURL: feedURL)
-
         XCTAssertEqual(articles?.count, 1)
         XCTAssertTrue(articles?.first?.plainSummary.contains("First paragraph") == true)
         XCTAssertTrue(articles?.first?.plainSummary.contains("Second paragraph") == true)
@@ -49,19 +37,9 @@ final class FeedParserTests: XCTestCase {
     func testOPMLPreservesNestedFolderCategories() throws {
         let xml = """
         <?xml version="1.0" encoding="utf-8"?>
-        <opml version="2.0">
-          <body>
-            <outline text="Technology">
-              <outline title="Apple">
-                <outline text="Mac news" xmlUrl="https://example.com/mac.xml"/>
-              </outline>
-            </outline>
-          </body>
-        </opml>
+        <opml version="2.0"><body><outline text="Technology"><outline title="Apple"><outline text="Mac news" xmlUrl="https://example.com/mac.xml"/></outline></outline></body></opml>
         """
-
         let result = try OPMLParser.parse(data: Data(xml.utf8))
-
         XCTAssertEqual(result.feeds.count, 1)
         XCTAssertEqual(result.feeds.first?.title, "Mac news")
         XCTAssertEqual(result.feeds.first?.category, "Technology / Apple")
@@ -71,15 +49,9 @@ final class FeedParserTests: XCTestCase {
     func testOPMLCountsEmptyFeedAddressAsInvalid() throws {
         let xml = """
         <?xml version="1.0" encoding="utf-8"?>
-        <opml version="2.0">
-          <body>
-            <outline text="Broken feed" xmlUrl=""/>
-          </body>
-        </opml>
+        <opml version="2.0"><body><outline text="Broken feed" xmlUrl=""/></body></opml>
         """
-
         let result = try OPMLParser.parse(data: Data(xml.utf8))
-
         XCTAssertTrue(result.feeds.isEmpty)
         XCTAssertEqual(result.invalid, 1)
     }
@@ -87,19 +59,9 @@ final class FeedParserTests: XCTestCase {
     func testAudioEnclosureIsNotUsedAsArticleImage() {
         let xml = """
         <?xml version="1.0" encoding="utf-8"?>
-        <rss version="2.0">
-          <channel>
-            <item>
-              <title>Podcast item</title>
-              <link>https://example.com/podcast-story</link>
-              <enclosure url="https://example.com/audio.mp3" type="audio/mpeg"/>
-            </item>
-          </channel>
-        </rss>
+        <rss version="2.0"><channel><item><title>Podcast item</title><link>https://example.com/podcast-story</link><enclosure url="https://example.com/audio.mp3" type="audio/mpeg"/></item></channel></rss>
         """
-
         let articles = RSSParser.parse(data: Data(xml.utf8), source: "Example", feedURL: feedURL)
-
         XCTAssertEqual(articles?.count, 1)
         XCTAssertNil(articles?.first?.imageURL)
     }
@@ -107,19 +69,9 @@ final class FeedParserTests: XCTestCase {
     func testImageEnclosureIsUsedAsArticleImage() {
         let xml = """
         <?xml version="1.0" encoding="utf-8"?>
-        <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
-          <channel>
-            <item>
-              <title>Photo story</title>
-              <link>https://example.com/photo-story</link>
-              <media:content url="https://example.com/photo.jpg" type="image/jpeg"/>
-            </item>
-          </channel>
-        </rss>
+        <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><item><title>Photo story</title><link>https://example.com/photo-story</link><media:content url="https://example.com/photo.jpg" type="image/jpeg"/></item></channel></rss>
         """
-
         let articles = RSSParser.parse(data: Data(xml.utf8), source: "Example", feedURL: feedURL)
-
         XCTAssertEqual(articles?.count, 1)
         XCTAssertEqual(articles?.first?.imageURL?.absoluteString, "https://example.com/photo.jpg")
     }
@@ -127,21 +79,11 @@ final class FeedParserTests: XCTestCase {
     func testSameGuidFromDifferentFeedsGetsSeparateArticleIDs() {
         let xml = """
         <?xml version="1.0" encoding="utf-8"?>
-        <rss version="2.0">
-          <channel>
-            <item>
-              <title>Shared story</title>
-              <guid>story-123</guid>
-              <link>https://example.com/shared-story</link>
-            </item>
-          </channel>
-        </rss>
+        <rss version="2.0"><channel><item><title>Shared story</title><guid>story-123</guid><link>https://example.com/shared-story</link></item></channel></rss>
         """
-
         let firstFeed = RSSParser.parse(data: Data(xml.utf8), source: "First", feedURL: feedURL)
         let secondFeedURL = URL(string: "https://another.example/feed.xml")!
         let secondFeed = RSSParser.parse(data: Data(xml.utf8), source: "Second", feedURL: secondFeedURL)
-
         XCTAssertEqual(firstFeed?.count, 1)
         XCTAssertEqual(secondFeed?.count, 1)
         XCTAssertNotEqual(firstFeed?.first?.id, secondFeed?.first?.id)
@@ -152,8 +94,7 @@ final class FeedParserTests: XCTestCase {
     @MainActor
     private func makeIsolatedStore() -> FeedStore {
         let identifier = UUID().uuidString
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsiTests-\(identifier)", isDirectory: true)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("NewsiTests-\(identifier)", isDirectory: true)
         let defaults = UserDefaults(suiteName: "NewsiTests.\(identifier)")!
         return FeedStore(storageDirectory: directory, defaults: defaults)
     }
@@ -162,32 +103,10 @@ final class FeedParserTests: XCTestCase {
     func testMergeDeduplicatesSyndicatedArticleAndPreservesSavedState() {
         let store = makeIsolatedStore()
         let articleURL = URL(string: "https://example.com/shared-story")!
-        let original = NewsArticle(
-            id: "first-feed|story-123",
-            title: "Original headline",
-            summary: "Original summary",
-            link: articleURL,
-            source: "First feed",
-            publishedAt: Date(timeIntervalSince1970: 1_800_000_000),
-            imageURL: nil,
-            isRead: true,
-            isSaved: true
-        )
-        let syndicated = NewsArticle(
-            id: "second-feed|story-123",
-            title: "Updated headline",
-            summary: "Updated summary",
-            link: articleURL,
-            source: "Second feed",
-            publishedAt: Date(timeIntervalSince1970: 1_800_000_100),
-            imageURL: URL(string: "https://example.com/story.jpg"),
-            isRead: false,
-            isSaved: false
-        )
-
+        let original = NewsArticle(id: "first-feed|story-123", title: "Original headline", summary: "Original summary", link: articleURL, source: "First feed", publishedAt: Date(timeIntervalSince1970: 1_800_000_000), imageURL: nil, isRead: true, isSaved: true)
+        let syndicated = NewsArticle(id: "second-feed|story-123", title: "Updated headline", summary: "Updated summary", link: articleURL, source: "Second feed", publishedAt: Date(timeIntervalSince1970: 1_800_000_100), imageURL: URL(string: "https://example.com/story.jpg"), isRead: false, isSaved: false)
         store.merge([original])
         store.merge([syndicated])
-
         XCTAssertEqual(store.articles.count, 1)
         XCTAssertEqual(store.articles.first?.id, original.id)
         XCTAssertEqual(store.articles.first?.source, original.source)
@@ -201,32 +120,10 @@ final class FeedParserTests: XCTestCase {
     func testMergeKeepsSyndicatedArticleUnreadIfOriginalWasUnread() {
         let store = makeIsolatedStore()
         let articleURL = URL(string: "https://example.com/unread-story")!
-        let original = NewsArticle(
-            id: "first-feed|unread-123",
-            title: "Unread story",
-            summary: "Summary",
-            link: articleURL,
-            source: "First feed",
-            publishedAt: Date(timeIntervalSince1970: 1_800_000_000),
-            imageURL: nil,
-            isRead: false,
-            isSaved: false
-        )
-        let syndicated = NewsArticle(
-            id: "second-feed|unread-123",
-            title: "Unread story syndicated",
-            summary: "Summary",
-            link: articleURL,
-            source: "Second feed",
-            publishedAt: Date(timeIntervalSince1970: 1_800_000_100),
-            imageURL: nil,
-            isRead: true,
-            isSaved: false
-        )
-
+        let original = NewsArticle(id: "first-feed|unread-123", title: "Unread story", summary: "Summary", link: articleURL, source: "First feed", publishedAt: Date(timeIntervalSince1970: 1_800_000_000), imageURL: nil, isRead: false, isSaved: false)
+        let syndicated = NewsArticle(id: "second-feed|unread-123", title: "Unread story syndicated", summary: "Summary", link: articleURL, source: "Second feed", publishedAt: Date(timeIntervalSince1970: 1_800_000_100), imageURL: nil, isRead: true, isSaved: false)
         store.merge([original])
         store.merge([syndicated])
-
         XCTAssertEqual(store.articles.count, 1)
         XCTAssertFalse(store.articles.first?.isRead ?? true)
     }
