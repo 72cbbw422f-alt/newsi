@@ -149,4 +149,76 @@ final class FeedParserTests: XCTestCase {
         XCTAssertTrue(secondFeed?.first?.id.contains("story-123") == true)
     }
 
+
+    func testMergeDeduplicatesSyndicatedArticleAndPreservesSavedState() {
+        let store = FeedStore()
+        let articleURL = URL(string: "https://example.com/shared-story")!
+        let original = NewsArticle(
+            id: "first-feed|story-123",
+            title: "Original headline",
+            summary: "Original summary",
+            link: articleURL,
+            source: "First feed",
+            publishedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            imageURL: nil,
+            isRead: true,
+            isSaved: true
+        )
+        let syndicated = NewsArticle(
+            id: "second-feed|story-123",
+            title: "Updated headline",
+            summary: "Updated summary",
+            link: articleURL,
+            source: "Second feed",
+            publishedAt: Date(timeIntervalSince1970: 1_800_000_100),
+            imageURL: URL(string: "https://example.com/story.jpg"),
+            isRead: false,
+            isSaved: false
+        )
+
+        store.merge([original])
+        store.merge([syndicated])
+
+        XCTAssertEqual(store.articles.count, 1)
+        XCTAssertEqual(store.articles.first?.id, original.id)
+        XCTAssertEqual(store.articles.first?.source, original.source)
+        XCTAssertEqual(store.articles.first?.title, syndicated.title)
+        XCTAssertEqual(store.articles.first?.imageURL, syndicated.imageURL)
+        XCTAssertTrue(store.articles.first?.isRead == true)
+        XCTAssertTrue(store.articles.first?.isSaved == true)
+    }
+
+    func testMergeKeepsSyndicatedArticleUnreadIfOriginalWasUnread() {
+        let store = FeedStore()
+        let articleURL = URL(string: "https://example.com/unread-story")!
+        let original = NewsArticle(
+            id: "first-feed|unread-123",
+            title: "Unread story",
+            summary: "Summary",
+            link: articleURL,
+            source: "First feed",
+            publishedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            imageURL: nil,
+            isRead: false,
+            isSaved: false
+        )
+        let syndicated = NewsArticle(
+            id: "second-feed|unread-123",
+            title: "Unread story syndicated",
+            summary: "Summary",
+            link: articleURL,
+            source: "Second feed",
+            publishedAt: Date(timeIntervalSince1970: 1_800_000_100),
+            imageURL: nil,
+            isRead: true,
+            isSaved: false
+        )
+
+        store.merge([original])
+        store.merge([syndicated])
+
+        XCTAssertEqual(store.articles.count, 1)
+        XCTAssertFalse(store.articles.first?.isRead ?? true)
+    }
+
 }
