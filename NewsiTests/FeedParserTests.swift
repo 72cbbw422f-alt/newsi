@@ -150,8 +150,18 @@ final class FeedParserTests: XCTestCase {
     }
 
 
+    @MainActor
+    @MainActor
+    private func makeIsolatedStore() -> FeedStore {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiTests-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiTests.\(identifier)")!
+        return FeedStore(storageDirectory: directory, defaults: defaults)
+    }
+
     func testMergeDeduplicatesSyndicatedArticleAndPreservesSavedState() {
-        let store = FeedStore()
+        let store = makeIsolatedStore()
         let articleURL = URL(string: "https://example.com/shared-story")!
         let original = NewsArticle(
             id: "first-feed|story-123",
@@ -188,8 +198,9 @@ final class FeedParserTests: XCTestCase {
         XCTAssertTrue(store.articles.first?.isSaved == true)
     }
 
+    @MainActor
     func testMergeKeepsSyndicatedArticleUnreadIfOriginalWasUnread() {
-        let store = FeedStore()
+        let store = makeIsolatedStore()
         let articleURL = URL(string: "https://example.com/unread-story")!
         let original = NewsArticle(
             id: "first-feed|unread-123",
