@@ -298,7 +298,8 @@ private struct DiscoverView: View {
                 Text("Lägg till redaktioner direkt i ditt nyhetsflöde.")
                     .foregroundStyle(.secondary)
 
-                ForEach(recommendations, id: \.url) { source in
+                ForEach(recommendations.indices, id: \.self) { index in
+                    let source = recommendations[index]
                     let isAdded = store.feeds.contains { $0.url.absoluteString == source.url }
                     HStack(spacing: 13) {
                         Image(systemName: source.category == "Apple" ? "apple.logo" : source.category == "Världen" ? "globe.europe.africa" : "desktopcomputer")
