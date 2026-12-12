@@ -277,7 +277,10 @@ final class FeedStore: ObservableObject {
 
     private func update(_ article: NewsArticle, change: (inout NewsArticle) -> Void) {
         guard let index = articles.firstIndex(where: { $0.id == article.id }) else { return }
-        change(&articles[index])
+        var updatedArticle = articles[index]
+        change(&updatedArticle)
+        guard updatedArticle != articles[index] else { return }
+        articles[index] = updatedArticle
         saveArticles()
     }
 
