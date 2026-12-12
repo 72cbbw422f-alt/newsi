@@ -474,6 +474,22 @@ private struct SourcesView: View {
         }
     }
 
+    private static func readImportedFile(from url: URL) throws -> Data {
+        var coordinationError: NSError?
+        var readResult: Result<Data, Error>?
+        let coordinator = NSFileCoordinator()
+        coordinator.coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
+            readResult = Result { try Data(contentsOf: coordinatedURL) }
+        }
+        if let coordinationError { throw coordinationError }
+        guard let readResult else {
+            throw NSError(domain: "Newsi.OPMLImport", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "Filen kunde inte läsas från Filer."
+            ])
+        }
+        return try readResult.get()
+    }
+
     var body: some View {
         List {
             ForEach(feedCategories, id: \.self) { category in
@@ -514,13 +530,16 @@ private struct SourcesView: View {
         .sheet(isPresented: $showAdd) { AddFeedView() }
         .fileImporter(
             isPresented: $showImport,
-            allowedContentTypes: [UTType(filenameExtension: "opml") ?? .xml, .xml, .plainText]
+            // OPML files are often exposed by Files/iCloud Drive as a dynamic UTI
+            // that does not conform to public.xml. Allow file selection here and
+            // validate the actual document with OPMLParser after reading it.
+            allowedContentTypes: [.item]
         ) { result in
             do {
                 let url = try result.get()
                 let hasAccess = url.startAccessingSecurityScopedResource()
                 defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
-                let data = try Data(contentsOf: url)
+                let data = try Self.readImportedFile(from: url)
                 let summary = try store.importOPML(data: data)
                 importMessage = "Importerade: \(summary.imported)\nRedan fanns: \(summary.duplicates)\nKunde inte läsas: \(summary.invalid)"
                 if summary.imported > 0 {
