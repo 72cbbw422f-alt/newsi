@@ -263,6 +263,36 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
+    func testSearchIndexUpdatesWhenArticleMetadataChanges() {
+        let store = makeIsolatedStore()
+        let original = NewsArticle(
+            id: "search-feed|updated-story",
+            title: "Old headline",
+            summary: "Old summary",
+            link: URL(string: "https://example.com/updated-story")!,
+            source: "Example News",
+            publishedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            imageURL: nil
+        )
+        XCTAssertTrue(store.merge([original]))
+        XCTAssertTrue(store.matchesSearch(original, query: "old headline"))
+
+        let refreshed = NewsArticle(
+            id: original.id,
+            title: "New headline",
+            summary: "New summary",
+            link: original.link,
+            source: original.source,
+            publishedAt: original.publishedAt,
+            imageURL: nil
+        )
+        XCTAssertTrue(store.merge([refreshed]))
+        XCTAssertTrue(store.matchesSearch(refreshed, query: "new headline"))
+        XCTAssertTrue(store.matchesSearch(refreshed, query: "new summary"))
+        XCTAssertFalse(store.matchesSearch(refreshed, query: "old headline"))
+    }
+
+    @MainActor
     func testMarkingAlreadyReadArticleDoesNotRewriteArticleStore() throws {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
