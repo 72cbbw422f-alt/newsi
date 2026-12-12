@@ -681,6 +681,33 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
+    func testOPMLImportRejectsUnsupportedSchemesAndKeepsValidFeeds() throws {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiOPMLValidationTests-\\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiOPMLValidationTests.\\(identifier)")!
+        let store = FeedStore(storageDirectory: directory, defaults: defaults)
+        let opml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <opml version="2.0">
+          <body>
+            <outline text="Unsafe FTP" xmlUrl="ftp://example.com/feed.xml"/>
+            <outline text="Unsafe JavaScript" xmlUrl="javascript:alert(1)"/>
+            <outline text="Valid HTTPS" xmlUrl="https://news.example.com/feed.xml"/>
+          </body>
+        </opml>
+        """
+
+        let result = try store.importOPML(data: Data(opml.utf8))
+
+        XCTAssertEqual(result.imported, 1)
+        XCTAssertEqual(result.duplicates, 0)
+        XCTAssertEqual(result.invalid, 2)
+        XCTAssertTrue(store.hasFeed(urlString: "https://news.example.com/feed.xml"))
+        XCTAssertFalse(store.feeds.contains { $0.url.scheme == "ftp" || $0.url.scheme == "javascript" })
+    }
+
+    @MainActor
     func testSettingFeedToCurrentValueDoesNotRewriteFeedStore() throws {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
