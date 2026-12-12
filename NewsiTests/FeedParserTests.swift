@@ -293,6 +293,40 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
+    func testFailedFeedRefreshPreservesCachedAndSavedArticles() async {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiFailedRefreshTests-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiFailedRefreshTests.\(identifier)")!
+        let failingLoader: @Sendable (NewsFeed) async -> [NewsArticle]? = { _ in nil }
+        let store = FeedStore(storageDirectory: directory, defaults: defaults, articleLoader: failingLoader)
+        let cached = NewsArticle(
+            id: "cached-feed|offline-story",
+            title: "Sparad artikel från tidigare hämtning",
+            summary: "Det här innehållet ska finnas kvar när källan ligger nere.",
+            link: URL(string: "https://example.com/offline-story")!,
+            source: "Offline News",
+            publishedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            imageURL: nil,
+            isRead: false,
+            isSaved: true
+        )
+        XCTAssertTrue(store.merge([cached]))
+        store.markRead(cached)
+
+        await store.refresh()
+
+        XCTAssertEqual(store.articles.map(\.id), [cached.id])
+        XCTAssertTrue(store.articles.first?.isSaved == true)
+        XCTAssertTrue(store.articles.first?.isRead == true)
+
+        let reloaded = FeedStore(storageDirectory: directory, defaults: defaults, articleLoader: failingLoader)
+        XCTAssertEqual(reloaded.articles.map(\.id), [cached.id])
+        XCTAssertTrue(reloaded.articles.first?.isSaved == true)
+        XCTAssertTrue(reloaded.articles.first?.isRead == true)
+    }
+
+    @MainActor
     func testMarkingAlreadyReadArticleDoesNotRewriteArticleStore() throws {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
