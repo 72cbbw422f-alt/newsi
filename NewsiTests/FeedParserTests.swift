@@ -242,6 +242,50 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
+    func testMarkingAlreadyReadArticleDoesNotRewriteArticleStore() throws {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiNoOpPersistenceTests-\\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiNoOpPersistenceTests.\\(identifier)")!
+        let store = FeedStore(storageDirectory: directory, defaults: defaults)
+        let article = NewsArticle(
+            id: "no-op-feed|story-1",
+            title: "No-op persistence story",
+            summary: "Summary",
+            link: URL(string: "https://example.com/no-op-story")!,
+            source: "No-op source",
+            publishedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            imageURL: nil
+        )
+
+        store.merge([article])
+        store.markRead(article)
+
+        let articlesFile = directory.appendingPathComponent("articles.json")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: articlesFile.path))
+
+        let sentinelDate = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes(
+            [.modificationDate: sentinelDate],
+            ofItemAtPath: articlesFile.path
+        )
+
+        // The article is already read. This must not trigger another disk write.
+        store.markRead(article)
+
+        let unchangedAttributes = try FileManager.default.attributesOfItem(atPath: articlesFile.path)
+        XCTAssertEqual(unchangedAttributes[.modificationDate] as? Date, sentinelDate)
+
+        // A real state change must still be persisted.
+        store.markUnread(article)
+        let changedAttributes = try FileManager.default.attributesOfItem(atPath: articlesFile.path)
+        XCTAssertNotEqual(changedAttributes[.modificationDate] as? Date, sentinelDate)
+
+        let relaunchedStore = FeedStore(storageDirectory: directory, defaults: defaults)
+        XCTAssertFalse(relaunchedStore.articles.first?.isRead ?? true)
+    }
+
+    @MainActor
     func testMergeDeduplicatesSyndicatedArticleAndPreservesSavedState() {
         let store = makeIsolatedStore()
         let articleURL = URL(string: "https://example.com/shared-story")!
