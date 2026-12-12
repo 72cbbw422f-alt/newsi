@@ -352,8 +352,8 @@ final class FeedParserTests: XCTestCase {
     func testArticleOrderWithEqualDatesSurvivesStoreRelaunch() {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsiStableReloadOrder-\\(identifier)", isDirectory: true)
-        let defaults = UserDefaults(suiteName: "NewsiStableReloadOrder.\\(identifier)")!
+            .appendingPathComponent("NewsiStableReloadOrder-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiStableReloadOrder.\(identifier)")!
         let firstStore = FeedStore(storageDirectory: directory, defaults: defaults)
         let date = Date(timeIntervalSince1970: 1_800_000_000)
         let articles = ["feed|zeta", "feed|alpha", "feed|mu"].map { id in
@@ -361,7 +361,7 @@ final class FeedParserTests: XCTestCase {
                 id: id,
                 title: id,
                 summary: "Summary",
-                link: URL(string: "https://example.com/\\(id)")!,
+                link: URL(string: "https://example.com/\(id)")!,
                 source: "Example",
                 publishedAt: date,
                 imageURL: nil
@@ -370,10 +370,10 @@ final class FeedParserTests: XCTestCase {
 
         XCTAssertTrue(firstStore.merge(articles))
         let expectedOrder = ["feed|alpha", "feed|mu", "feed|zeta"]
-        XCTAssertEqual(firstStore.articles.map(\\.id), expectedOrder)
+        XCTAssertEqual(firstStore.articles.map(\.id), expectedOrder)
 
         let relaunchedStore = FeedStore(storageDirectory: directory, defaults: defaults)
-        XCTAssertEqual(relaunchedStore.articles.map(\\.id), expectedOrder)
+        XCTAssertEqual(relaunchedStore.articles.map(\.id), expectedOrder)
     }
 
     @MainActor
