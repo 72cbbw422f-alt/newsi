@@ -341,11 +341,11 @@ final class FeedParserTests: XCTestCase {
         )
 
         XCTAssertTrue(store.merge([first, second]))
-        let originalOrder = store.articles.map(\\.id)
+        let originalOrder = store.articles.map(\.id)
         XCTAssertEqual(originalOrder, ["feed|alpha", "feed|beta"])
 
         XCTAssertFalse(store.merge([second, first]))
-        XCTAssertEqual(store.articles.map(\\.id), originalOrder)
+        XCTAssertEqual(store.articles.map(\.id), originalOrder)
     }
 
     @MainActor
