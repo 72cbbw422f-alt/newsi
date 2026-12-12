@@ -327,6 +327,39 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
+    func testMalformedRSSRefreshPreservesCacheAndDoesNotAdvanceLastUpdated() async {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiMalformedRefreshTests-\\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiMalformedRefreshTests.\\(identifier)")!
+        let malformedData = Data("<html><body>Temporary server error</body></html>".utf8)
+        let malformedLoader: @Sendable (NewsFeed) async -> [NewsArticle]? = { feed in
+            RSSParser.parse(data: malformedData, source: feed.title, feedURL: feed.url)
+        }
+        let store = FeedStore(storageDirectory: directory, defaults: defaults, articleLoader: malformedLoader)
+        let cached = NewsArticle(
+            id: "malformed-feed|cached-story",
+            title: "Sparad artikel före trasigt RSS-svar",
+            summary: "Det tidigare innehållet ska skyddas.",
+            link: URL(string: "https://example.com/cached-story")!,
+            source: "Example",
+            publishedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            imageURL: nil,
+            isRead: false,
+            isSaved: true
+        )
+        XCTAssertTrue(store.merge([cached]))
+        store.markRead(cached)
+
+        await store.refresh()
+
+        XCTAssertEqual(store.articles.map(\\.id), [cached.id])
+        XCTAssertTrue(store.articles.first?.isSaved == true)
+        XCTAssertTrue(store.articles.first?.isRead == true)
+        XCTAssertNil(store.lastUpdated)
+    }
+
+    @MainActor
     func testEmptySuccessfulFeedDoesNotDeletePreviouslyCachedArticles() async {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
