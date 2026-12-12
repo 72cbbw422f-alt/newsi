@@ -521,7 +521,7 @@ private struct ArticleReaderView: View {
                         .lineSpacing(4)
                         .foregroundStyle(.secondary)
                     Button {
-                        openURL(currentArticle.link)
+                        showOriginalArticle = true
                     } label: {
                         Label("Läs hos \(currentArticle.source)", systemImage: "safari")
                             .font(.system(size: 15, weight: .semibold))
