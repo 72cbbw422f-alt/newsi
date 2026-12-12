@@ -245,8 +245,8 @@ final class FeedParserTests: XCTestCase {
     func testMarkingAlreadyReadArticleDoesNotRewriteArticleStore() throws {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsiNoOpPersistenceTests-\\(identifier)", isDirectory: true)
-        let defaults = UserDefaults(suiteName: "NewsiNoOpPersistenceTests.\\(identifier)")!
+            .appendingPathComponent("NewsiNoOpPersistenceTests-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiNoOpPersistenceTests.\(identifier)")!
         let store = FeedStore(storageDirectory: directory, defaults: defaults)
         let article = NewsArticle(
             id: "no-op-feed|story-1",
@@ -464,8 +464,8 @@ final class FeedParserTests: XCTestCase {
     func testSettingFeedToCurrentValueDoesNotRewriteFeedStore() throws {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsiFeedNoOpTests-\\(identifier)", isDirectory: true)
-        let defaults = UserDefaults(suiteName: "NewsiFeedNoOpTests.\\(identifier)")!
+            .appendingPathComponent("NewsiFeedNoOpTests-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiFeedNoOpTests.\(identifier)")!
         let store = FeedStore(storageDirectory: directory, defaults: defaults)
         store.addFeed(
             title: "No-op preference source",
