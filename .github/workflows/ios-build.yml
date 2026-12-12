@@ -65,13 +65,13 @@ jobs:
       - name: Build unsigned iPhone app
         run: |
           set -euo pipefail
-          xcodebuild \\
-            -project Newsi.xcodeproj \\
-            -scheme Newsi \\
-            -sdk iphoneos \\
-            -configuration Release \\
-            -derivedDataPath "$RUNNER_TEMP/NewsiDerivedData" \\
-            CODE_SIGNING_ALLOWED=NO \\
+          xcodebuild \
+            -project Newsi.xcodeproj \
+            -scheme Newsi \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/NewsiDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
             build
 
       - name: Package unsigned IPA
