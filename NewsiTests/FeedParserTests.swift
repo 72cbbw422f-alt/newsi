@@ -353,7 +353,7 @@ final class FeedParserTests: XCTestCase {
 
         await store.refresh()
 
-        XCTAssertEqual(store.articles.map(\\.id), [cached.id])
+        XCTAssertEqual(store.articles.map(\.id), [cached.id])
         XCTAssertTrue(store.articles.first?.isSaved == true)
         XCTAssertTrue(store.articles.first?.isRead == true)
         XCTAssertNil(store.lastUpdated)
