@@ -327,6 +327,76 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
+    func testEmptySuccessfulFeedDoesNotDeletePreviouslyCachedArticles() async {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiEmptyFeedTests-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiEmptyFeedTests.\(identifier)")!
+        let emptyLoader: @Sendable (NewsFeed) async -> [NewsArticle]? = { _ in [] }
+        let store = FeedStore(storageDirectory: directory, defaults: defaults, articleLoader: emptyLoader)
+        let cached = NewsArticle(
+            id: "empty-feed|previous-story",
+            title: "Tidigare artikel",
+            summary: "Ska inte raderas av ett tomt svar.",
+            link: URL(string: "https://example.com/previous-story")!,
+            source: "Example",
+            publishedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            imageURL: nil,
+            isRead: false,
+            isSaved: true
+        )
+        XCTAssertTrue(store.merge([cached]))
+        store.markRead(cached)
+
+        await store.refresh()
+
+        XCTAssertEqual(store.articles.map(\.id), [cached.id])
+        XCTAssertTrue(store.articles.first?.isSaved == true)
+        XCTAssertTrue(store.articles.first?.isRead == true)
+    }
+
+    @MainActor
+    func testPartialFeedFailureKeepsCachedArticlesAndMergesSuccessfulFeed() async {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiPartialRefreshTests-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiPartialRefreshTests.\(identifier)")!
+        let fresh = NewsArticle(
+            id: "successful-feed|fresh-story",
+            title: "Ny artikel från fungerande källa",
+            summary: "Nytt innehåll.",
+            link: URL(string: "https://example.com/fresh-story")!,
+            source: "SVT Nyheter",
+            publishedAt: Date(timeIntervalSince1970: 1_900_000_000),
+            imageURL: nil
+        )
+        let partialLoader: @Sendable (NewsFeed) async -> [NewsArticle]? = { feed in
+            feed.title == "SVT Nyheter" ? [fresh] : nil
+        }
+        let store = FeedStore(storageDirectory: directory, defaults: defaults, articleLoader: partialLoader)
+        let cached = NewsArticle(
+            id: "offline-feed|old-story",
+            title: "Befintlig artikel från otillgänglig källa",
+            summary: "Ska ligga kvar.",
+            link: URL(string: "https://example.com/old-story")!,
+            source: "Offline Feed",
+            publishedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            imageURL: nil,
+            isRead: false,
+            isSaved: true
+        )
+        XCTAssertTrue(store.merge([cached]))
+        store.markRead(cached)
+
+        await store.refresh()
+
+        XCTAssertEqual(Set(store.articles.map(\.id)), Set([cached.id, fresh.id]))
+        XCTAssertTrue(store.articles.first(where: { $0.id == cached.id })?.isSaved == true)
+        XCTAssertTrue(store.articles.first(where: { $0.id == cached.id })?.isRead == true)
+        XCTAssertTrue(store.articles.contains(where: { $0.id == fresh.id }))
+    }
+
+    @MainActor
     func testMarkingAlreadyReadArticleDoesNotRewriteArticleStore() throws {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
