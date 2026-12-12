@@ -472,4 +472,30 @@ final class FeedParserTests: XCTestCase {
         ))
     }
 
+    func testParserRejectsMalformedXML() {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <rss version="2.0">
+          <channel>
+            <item>
+              <title>Incomplete story</title>
+              <link>https://example.com/incomplete</link>
+            </item>
+          </channel>
+        """
+
+        XCTAssertNil(RSSParser.parse(data: Data(xml.utf8), source: "Example", feedURL: feedURL))
+    }
+
+    func testParserRejectsNonFeedXML() {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <html>
+          <body><h1>Not a feed</h1></body>
+        </html>
+        """
+
+        XCTAssertNil(RSSParser.parse(data: Data(xml.utf8), source: "Example", feedURL: feedURL))
+    }
+
 }
