@@ -472,6 +472,54 @@ final class FeedParserTests: XCTestCase {
         ))
     }
 
+    func testParserIgnoresEntriesWithoutSafeArticleLinks() {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <rss version="2.0">
+          <channel>
+            <item>
+              <title>Missing link</title>
+            </item>
+            <item>
+              <title>Unsafe link</title>
+              <link>javascript:alert(1)</link>
+            </item>
+            <item>
+              <link>https://example.com/missing-title</link>
+            </item>
+            <item>
+              <title>Valid story</title>
+              <link>https://example.com/valid-story</link>
+            </item>
+          </channel>
+        </rss>
+        """
+
+        let articles = RSSParser.parse(data: Data(xml.utf8), source: "Example", feedURL: feedURL)
+
+        XCTAssertEqual(articles?.count, 1)
+        XCTAssertEqual(articles?.first?.title, "Valid story")
+        XCTAssertEqual(articles?.first?.link.absoluteString, "https://example.com/valid-story")
+    }
+
+    func testOPMLRejectsNonOPMLXML() {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <rss version="2.0"><channel/></rss>
+        """
+
+        XCTAssertThrowsError(try OPMLParser.parse(data: Data(xml.utf8)))
+    }
+
+    func testOPMLRejectsMalformedXML() {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <opml version="2.0"><body>
+        """
+
+        XCTAssertThrowsError(try OPMLParser.parse(data: Data(xml.utf8)))
+    }
+
     func testParserRejectsMalformedXML() {
         let xml = """
         <?xml version="1.0" encoding="utf-8"?>
