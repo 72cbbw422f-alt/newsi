@@ -439,13 +439,28 @@ final class FeedStore: ObservableObject {
         if defaults.bool(forKey: articlesFallbackKey),
            let data = defaults.data(forKey: articlesKey),
            let decoded = try? JSONDecoder().decode([NewsArticle].self, from: data) {
-            articles = decoded.sorted { $0.publishedAt > $1.publishedAt }
+            articles = decoded.sorted {
+                if $0.publishedAt != $1.publishedAt {
+                    return $0.publishedAt > $1.publishedAt
+                }
+                return $0.id < $1.id
+            }
             if writeJSON(data, to: articlesFileURL) { defaults.removeObject(forKey: articlesFallbackKey) }
         } else if let decoded: [NewsArticle] = loadJSON(from: articlesFileURL) {
-            articles = decoded.sorted { $0.publishedAt > $1.publishedAt }
+            articles = decoded.sorted {
+                if $0.publishedAt != $1.publishedAt {
+                    return $0.publishedAt > $1.publishedAt
+                }
+                return $0.id < $1.id
+            }
         } else if let data = defaults.data(forKey: articlesKey),
                   let decoded = try? JSONDecoder().decode([NewsArticle].self, from: data) {
-            articles = decoded.sorted { $0.publishedAt > $1.publishedAt }
+            articles = decoded.sorted {
+                if $0.publishedAt != $1.publishedAt {
+                    return $0.publishedAt > $1.publishedAt
+                }
+                return $0.id < $1.id
+            }
             if !writeJSON(data, to: articlesFileURL) { defaults.set(true, forKey: articlesFallbackKey) }
         }
         rebuildSearchIndex()
