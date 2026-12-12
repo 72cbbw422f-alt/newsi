@@ -372,6 +372,10 @@ final class FeedParserTests: XCTestCase {
         let expectedOrder = ["feed|alpha", "feed|mu", "feed|zeta"]
         XCTAssertEqual(firstStore.articles.map(\.id), expectedOrder)
 
+        // merge builds the in-memory result; a user-state change exercises the
+        // normal article persistence path before simulating a relaunch.
+        firstStore.markRead(articles[0])
+
         let relaunchedStore = FeedStore(storageDirectory: directory, defaults: defaults)
         XCTAssertEqual(relaunchedStore.articles.map(\.id), expectedOrder)
     }
