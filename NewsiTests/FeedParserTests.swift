@@ -242,6 +242,27 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
+    func testSearchIgnoresCaseDiacriticsAndSurroundingWhitespace() {
+        let store = makeIsolatedStore()
+        let article = NewsArticle(
+            id: "search-feed|cafe-story",
+            title: "Café öppnar nytt bibliotek",
+            summary: "En artikel om läsning och kultur.",
+            link: URL(string: "https://example.com/cafe-story")!,
+            source: "Nyheter från Malmö",
+            publishedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            imageURL: nil
+        )
+
+        XCTAssertTrue(store.merge([article]))
+        XCTAssertTrue(store.matchesSearch(article, query: "  CAFE  "))
+        XCTAssertTrue(store.matchesSearch(article, query: "MALMO"))
+        XCTAssertTrue(store.matchesSearch(article, query: "KULTUR"))
+        XCTAssertFalse(store.matchesSearch(article, query: "Göteborg"))
+        XCTAssertTrue(store.matchesSearch(article, query: "   "))
+    }
+
+    @MainActor
     func testMarkingAlreadyReadArticleDoesNotRewriteArticleStore() throws {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
