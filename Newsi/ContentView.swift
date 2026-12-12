@@ -258,9 +258,12 @@ private struct ArticleCard: View {
             }
             .buttonStyle(.plain)
             HStack {
-                Label("Öppna artikel", systemImage: "arrow.up.right")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
+                NavigationLink(value: article) {
+                    Label("Öppna artikel", systemImage: "arrow.up.right")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
                 Spacer()
                 Button { store.toggleSaved(article) } label: {
                     Label(article.isSaved ? "Sparad" : "Spara", systemImage: article.isSaved ? "bookmark.fill" : "bookmark")
