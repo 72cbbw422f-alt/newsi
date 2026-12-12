@@ -461,6 +461,35 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
+    func testSettingFeedToCurrentValueDoesNotRewriteFeedStore() throws {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiFeedNoOpTests-\\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiFeedNoOpTests.\\(identifier)")!
+        let store = FeedStore(storageDirectory: directory, defaults: defaults)
+        store.addFeed(
+            title: "No-op preference source",
+            urlString: "https://example.com/no-op-preference.xml",
+            category: "Tests"
+        )
+        let feed = try XCTUnwrap(store.feeds.first(where: { $0.url.host == "example.com" }))
+        let feedsFile = directory.appendingPathComponent("feeds.json")
+        let sentinelDate = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes(
+            [.modificationDate: sentinelDate],
+            ofItemAtPath: feedsFile.path
+        )
+
+        store.setFeed(feed, enabled: feed.isEnabled)
+        let unchangedAttributes = try FileManager.default.attributesOfItem(atPath: feedsFile.path)
+        XCTAssertEqual(unchangedAttributes[.modificationDate] as? Date, sentinelDate)
+
+        store.setFeed(feed, enabled: !feed.isEnabled)
+        let changedAttributes = try FileManager.default.attributesOfItem(atPath: feedsFile.path)
+        XCTAssertNotEqual(changedAttributes[.modificationDate] as? Date, sentinelDate)
+    }
+
+    @MainActor
     func testFeedsAndSavedArticlesSurviveStoreRecreation() {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
