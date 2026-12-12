@@ -190,7 +190,7 @@ struct ContentView: View {
             }
             .padding(.bottom, 22)
 
-            sidebarRow("För dig", icon: "sparkles", selected: selection == "För dig" && selectedCategory == nil) {
+            sidebarRow("För dig", icon: "sparkles", selected: selection == "För dig" && selectedCategory == nil && selectedFeedID == nil) {
                 selection = "För dig"; selectedCategory = nil; selectedFeedID = nil
             }
             sidebarRow("Upptäck", icon: "safari", selected: selection == "Upptäck") {
