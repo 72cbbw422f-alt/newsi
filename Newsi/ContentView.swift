@@ -115,19 +115,18 @@ struct ContentView: View {
                 .overlay(Capsule().stroke(Color.primary.opacity(0.12), lineWidth: 1))
             }
             .accessibilityLabel("Öppna flöden och kategorier. \(unreadCount) olästa artiklar")
-            HStack(spacing: 8) {
-                NewsiMark()
-                    .frame(width: 34, height: 34)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("newsi")
-                        .font(.system(size: 27, weight: .bold, design: .rounded))
-                        .tracking(-1.1)
-                        .foregroundStyle(Color(red: 0.06, green: 0.20, blue: 0.32))
-                    Text(selectedCategory ?? selection)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
-                }
+            VStack(alignment: .leading, spacing: 2) {
+                Image("NewsiLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 126, height: 48, alignment: .leading)
+                Text(selectedCategory ?? selection)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 3)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Newsi, \(selectedCategory ?? selection)")
             Button {
                 scrollToTopAction?()
             } label: {
@@ -167,13 +166,11 @@ struct ContentView: View {
         }
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                HStack(spacing: 9) {
-                    NewsiMark().frame(width: 38, height: 38)
-                    Text("newsi")
-                        .font(.system(size: 30, weight: .bold, design: .rounded))
-                        .tracking(-1)
-                        .foregroundStyle(Color(red: 0.06, green: 0.20, blue: 0.32))
-                }
+                Image("NewsiLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 150, height: 58, alignment: .leading)
+                    .accessibilityLabel("Newsi")
                 Spacer()
                 Button {
                     withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) { sidebarOpen = false }
