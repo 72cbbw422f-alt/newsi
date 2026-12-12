@@ -286,6 +286,38 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
+    func testMergeSkipsUnchangedArticlesAndReportsRealChanges() {
+        let store = makeIsolatedStore()
+        let article = NewsArticle(
+            id: "merge-feed|story-1",
+            title: "Stable headline",
+            summary: "Stable summary",
+            link: URL(string: "https://example.com/stable-story")!,
+            source: "Stable source",
+            publishedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            imageURL: nil
+        )
+
+        XCTAssertTrue(store.merge([article]), "The first merge should add the article.")
+        XCTAssertFalse(store.merge([article]), "An identical refresh should not publish a new article state.")
+
+        var updatedArticle = article
+        updatedArticle = NewsArticle(
+            id: article.id,
+            title: article.title,
+            summary: "Updated summary",
+            link: article.link,
+            source: article.source,
+            publishedAt: article.publishedAt,
+            imageURL: article.imageURL,
+            isRead: article.isRead,
+            isSaved: article.isSaved
+        )
+        XCTAssertTrue(store.merge([updatedArticle]), "A real metadata change must be applied.")
+        XCTAssertEqual(store.articles.first?.summary, "Updated summary")
+    }
+
+    @MainActor
     func testMergeDeduplicatesSyndicatedArticleAndPreservesSavedState() {
         let store = makeIsolatedStore()
         let articleURL = URL(string: "https://example.com/shared-story")!
