@@ -8,16 +8,24 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection = "För dig"
     @State private var searchText = ""
+    @State private var sidebarOpen = false
+    @State private var selectedCategory: String?
 
     private let tabs = ["För dig", "Upptäck", "Sparat", "Källor"]
 
     private var visibleArticles: [NewsArticle] {
         let base = selection == "Sparat" ? store.savedArticles : store.articles
-        guard !searchText.isEmpty else { return base }
-        return base.filter { store.matchesSearch($0, query: searchText) }
+        let categorized = selectedCategory.map { category in
+            base.filter { article in
+                store.feeds.first(where: { $0.title == article.source })?.category == category
+            }
+        } ?? base
+        guard !searchText.isEmpty else { return categorized }
+        return categorized.filter { store.matchesSearch($0, query: searchText) }
     }
 
     var body: some View {
+        ZStack(alignment: .leading) {
         NavigationStack {
             VStack(spacing: 0) {
                 header
@@ -35,6 +43,29 @@ struct ContentView: View {
                 ArticleReaderView(article: article)
             }
         }
+        if sidebarOpen {
+            Color.black.opacity(0.24)
+                .ignoresSafeArea()
+                .onTapGesture { withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) { sidebarOpen = false } }
+                .transition(.opacity)
+            categorySidebar
+                .transition(.move(edge: .leading))
+                .zIndex(1)
+        }
+        }
+        .overlay(alignment: .leading) {
+            if !sidebarOpen {
+                Color.clear
+                    .frame(width: 14)
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 18).onEnded { value in
+                        if value.translation.width > 55 {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) { sidebarOpen = true }
+                        }
+                    })
+                    .ignoresSafeArea()
+            }
+        }
         .task {
             // Keep the XCTest host isolated from live RSS/network activity.
             guard ProcessInfo.processInfo.environment["NEWSI_DISABLE_STARTUP_REFRESH"] != "1" else { return }
@@ -49,47 +80,151 @@ struct ContentView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("newsi")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .tracking(-1.2)
+        HStack(spacing: 12) {
+            Button {
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) { sidebarOpen = true }
+            } label: {
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(Color(red: 0.16, green: 0.31, blue: 0.49))
-                Spacer()
-                Button {
-                    Task { await store.refresh() }
-                } label: {
-                    if store.isRefreshing {
-                        ProgressView().tint(.secondary).padding(10)
-                    } else {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(10)
-                            .background(.white, in: Circle())
-                    }
-                }
-                .disabled(store.isRefreshing)
-                .accessibilityLabel("Uppdatera nyheter")
+                    .frame(width: 42, height: 42)
+                    .background(.white, in: Circle())
             }
-            HStack(spacing: 8) {
-                ForEach(tabs, id: \.self) { tab in
-                    Button { selection = tab } label: {
-                        Text(tab)
-                            .font(.system(size: 14, weight: selection == tab ? .semibold : .medium))
-                            .foregroundStyle(selection == tab ? .white : Color.primary.opacity(0.68))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 9)
-                            .background(selection == tab ? Color(red: 0.20, green: 0.38, blue: 0.57) : .white, in: Capsule())
-                    }
+            .accessibilityLabel("Öppna kategorier och källor")
+            VStack(alignment: .leading, spacing: 1) {
+                Text("newsi")
+                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .tracking(-1.1)
+                    .foregroundStyle(Color(red: 0.16, green: 0.31, blue: 0.49))
+                Text(selectedCategory ?? selection)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button {
+                Task { await store.refresh() }
+            } label: {
+                if store.isRefreshing {
+                    ProgressView().tint(.secondary).padding(10)
+                } else {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(10)
+                        .background(.white, in: Circle())
                 }
             }
-            .buttonStyle(.plain)
+            .disabled(store.isRefreshing)
+            .accessibilityLabel("Uppdatera nyheter")
         }
         .padding(.horizontal, 20)
         .padding(.top, 14)
         .padding(.bottom, 14)
         .background(Color(red: 0.97, green: 0.97, blue: 0.95))
+    }
+
+    private var categorySidebar: some View {
+        let categories = Array(Set(store.feeds.map(\.category))).sorted {
+            $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+        }
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("newsi")
+                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .tracking(-1)
+                    .foregroundStyle(Color(red: 0.16, green: 0.31, blue: 0.49))
+                Spacer()
+                Button {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) { sidebarOpen = false }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 32, height: 32)
+                        .background(Color.black.opacity(0.06), in: Circle())
+                }
+                .accessibilityLabel("Stäng menyn")
+            }
+            .padding(.bottom, 22)
+
+            sidebarRow("För dig", icon: "sparkles", selected: selection == "För dig" && selectedCategory == nil) {
+                selection = "För dig"; selectedCategory = nil
+            }
+            sidebarRow("Upptäck", icon: "safari", selected: selection == "Upptäck") {
+                selection = "Upptäck"; selectedCategory = nil
+            }
+            sidebarRow("Sparat", icon: "bookmark", selected: selection == "Sparat") {
+                selection = "Sparat"; selectedCategory = nil
+            }
+            sidebarRow("Alla källor", icon: "square.stack.3d.up", selected: selection == "Källor") {
+                selection = "Källor"; selectedCategory = nil
+            }
+
+            Divider().padding(.vertical, 18)
+            Text("KATEGORIER")
+                .font(.system(size: 10, weight: .bold))
+                .tracking(1.1)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+            ScrollView {
+                VStack(spacing: 4) {
+                    ForEach(categories, id: \.self) { category in
+                        sidebarRow(category, icon: "folder", selected: selectedCategory == category) {
+                            selection = "För dig"; selectedCategory = category
+                        }
+                    }
+                    if !store.feeds.isEmpty {
+                        Divider().padding(.vertical, 14)
+                        Text("KÄLLOR")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.1)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 12)
+                        ForEach(store.feeds.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }) { feed in
+                            sidebarRow(feed.title, icon: "dot.radiowaves.left.and.right", selected: false) {
+                                selection = "För dig"; selectedCategory = feed.category
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.top, 62)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 24)
+        .frame(width: min(UIScreen.main.bounds.width * 0.82, 330))
+        .frame(maxHeight: .infinity)
+        .background(Color(red: 0.97, green: 0.97, blue: 0.95))
+        .shadow(color: .black.opacity(0.12), radius: 22, x: 8, y: 0)
+        .ignoresSafeArea()
+    }
+
+    private func sidebarRow(_ title: String, icon: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) { sidebarOpen = false }
+        } label: {
+            HStack(spacing: 13) {
+                Image(systemName: icon)
+                    .font(.system(size: 17, weight: .medium))
+                    .frame(width: 24)
+                    .foregroundStyle(selected ? Color(red: 0.20, green: 0.38, blue: 0.57) : .secondary)
+                Text(title)
+                    .font(.system(size: 15, weight: selected ? .semibold : .medium))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if selected { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)) }
+            }
+            .foregroundStyle(selected ? Color(red: 0.16, green: 0.31, blue: 0.49) : Color.primary.opacity(0.82))
+            .padding(.horizontal, 12)
+            .frame(height: 44)
+            .background(selected ? Color(red: 0.90, green: 0.92, blue: 0.93) : .clear, in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var articleList: some View {
