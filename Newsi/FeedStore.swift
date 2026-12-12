@@ -370,10 +370,23 @@ final class FeedStore: ObservableObject {
             }
         }
 
-        let sortedArticles = existing.values.sorted { $0.publishedAt > $1.publishedAt }
+        // Use a stable secondary key for equal publication dates. Dictionary
+        // iteration order is not a presentation order and must not cause a
+        // false-positive change on an otherwise identical refresh.
+        let sortedArticles = existing.values.sorted {
+            if $0.publishedAt != $1.publishedAt {
+                return $0.publishedAt > $1.publishedAt
+            }
+            return $0.id.localizedStandardCompare($1.id) == .orderedAscending
+        }
         let savedArticles = sortedArticles.filter(\.isSaved)
         let recentArticles = Array(sortedArticles.filter { !$0.isSaved }.prefix(articleLimit))
-        let mergedArticles = (savedArticles + recentArticles).sorted { $0.publishedAt > $1.publishedAt }
+        let mergedArticles = (savedArticles + recentArticles).sorted {
+            if $0.publishedAt != $1.publishedAt {
+                return $0.publishedAt > $1.publishedAt
+            }
+            return $0.id.localizedStandardCompare($1.id) == .orderedAscending
+        }
 
         // A successful refresh can return the same feed contents repeatedly.
         // Avoid publishing a new array and rebuilding the search index when
