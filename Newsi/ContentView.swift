@@ -11,6 +11,7 @@ struct ContentView: View {
     @State private var searchText = ""
     @State private var sidebarOpen = false
     @State private var selectedCategory: String?
+    @State private var selectedFeedID: UUID?
     @State private var scrollToTopAction: (() -> Void)?
 
     private var unreadCount: Int { store.articles.filter { !$0.isRead }.count }
@@ -19,13 +20,17 @@ struct ContentView: View {
 
     private var visibleArticles: [NewsArticle] {
         let base = selection == "Sparat" ? store.savedArticles : store.articles
-        let categorized = selectedCategory.map { category in
+        let scoped = selectedFeedID.flatMap { feedID in
+            store.feeds.first(where: { $0.id == feedID }).map { feed in
+                base.filter { $0.source == feed.title }
+            }
+        } ?? (selectedCategory.map { category in
             base.filter { article in
                 store.feeds.first(where: { $0.title == article.source })?.category == category
             }
-        } ?? base
-        guard !searchText.isEmpty else { return categorized }
-        return categorized.filter { store.matchesSearch($0, query: searchText) }
+        } ?? base)
+        guard !searchText.isEmpty else { return scoped }
+        return scoped.filter { store.matchesSearch($0, query: searchText) }
     }
 
     var body: some View {
@@ -93,7 +98,7 @@ struct ContentView: View {
                         .font(.system(size: 17, weight: .semibold))
                     Rectangle().fill(Color.primary.opacity(0.12)).frame(width: 1, height: 26)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(selectedCategory ?? (selection == "För dig" ? "Home" : selection))
+                        Text(selectedFeedID.flatMap { id in store.feeds.first(where: { $0.id == id })?.title } ?? selectedCategory ?? (selection == "För dig" ? "Home" : selection))
                             .font(.system(size: 15, weight: .semibold))
                         Text("Alla flöden")
                             .font(.system(size: 11, weight: .medium))
@@ -120,7 +125,7 @@ struct ContentView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: 126, height: 48, alignment: .leading)
-                Text(selectedCategory ?? selection)
+                Text(selectedFeedID.flatMap { id in store.feeds.first(where: { $0.id == id })?.title } ?? selectedCategory ?? selection)
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
                     .padding(.leading, 3)
@@ -186,16 +191,16 @@ struct ContentView: View {
             .padding(.bottom, 22)
 
             sidebarRow("För dig", icon: "sparkles", selected: selection == "För dig" && selectedCategory == nil) {
-                selection = "För dig"; selectedCategory = nil
+                selection = "För dig"; selectedCategory = nil; selectedFeedID = nil
             }
             sidebarRow("Upptäck", icon: "safari", selected: selection == "Upptäck") {
-                selection = "Upptäck"; selectedCategory = nil
+                selection = "Upptäck"; selectedCategory = nil; selectedFeedID = nil
             }
             sidebarRow("Sparat", icon: "bookmark", selected: selection == "Sparat") {
-                selection = "Sparat"; selectedCategory = nil
+                selection = "Sparat"; selectedCategory = nil; selectedFeedID = nil
             }
             sidebarRow("Alla källor", icon: "square.stack.3d.up", selected: selection == "Källor") {
-                selection = "Källor"; selectedCategory = nil
+                selection = "Källor"; selectedCategory = nil; selectedFeedID = nil
             }
 
             Divider().padding(.vertical, 18)
@@ -209,7 +214,7 @@ struct ContentView: View {
                 VStack(spacing: 4) {
                     ForEach(categories, id: \.self) { category in
                         sidebarRow(category, icon: "folder", selected: selectedCategory == category) {
-                            selection = "För dig"; selectedCategory = category
+                            selection = "För dig"; selectedCategory = category; selectedFeedID = nil
                         }
                     }
                     if !store.feeds.isEmpty {
@@ -221,8 +226,8 @@ struct ContentView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 12)
                         ForEach(store.feeds.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }) { feed in
-                            sidebarRow(feed.title, icon: "dot.radiowaves.left.and.right", selected: false) {
-                                selection = "För dig"; selectedCategory = feed.category
+                            sidebarRow(feed.title, icon: "dot.radiowaves.left.and.right", selected: selectedFeedID == feed.id) {
+                                selection = "För dig"; selectedCategory = nil; selectedFeedID = feed.id
                             }
                         }
                     }
