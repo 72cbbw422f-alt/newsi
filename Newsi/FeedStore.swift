@@ -546,6 +546,7 @@ final class RSSParser: NSObject, XMLParserDelegate {
             let rawLink = current["link"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
             if !title.isEmpty,
+               !rawLink.isEmpty,
                let link = URL(string: rawLink, relativeTo: feedURL)?.absoluteURL,
                ["http", "https"].contains(link.scheme?.lowercased() ?? ""),
                link.host != nil {
