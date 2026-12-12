@@ -41,7 +41,9 @@ struct ContentView: View {
             await store.refresh()
         }
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .active, !store.isRefreshing else { return }
+            guard ProcessInfo.processInfo.environment["NEWSI_DISABLE_STARTUP_REFRESH"] != "1",
+                  phase == .active,
+                  !store.isRefreshing else { return }
             Task { await store.refreshIfStale() }
         }
     }
