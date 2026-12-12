@@ -231,10 +231,12 @@ private struct ArticleCard: View {
                             .font(.system(size: 10, weight: .bold))
                             .tracking(0.8)
                             .foregroundStyle(Color(red: 0.20, green: 0.40, blue: 0.61))
-                        Text("·")
-                        Text(article.publishedAt, style: .relative)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.secondary)
+                        if article.publishedAt != .distantPast {
+                            Text("·")
+                            Text(article.publishedAt, style: .relative)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.secondary)
+                        }
                         Spacer()
                         if article.isRead {
                             Image(systemName: "checkmark.circle.fill")
@@ -307,9 +309,11 @@ private struct ArticleReaderView: View {
                     Text(currentArticle.title)
                         .font(.system(size: 29, weight: .bold, design: .serif))
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(currentArticle.publishedAt.formatted(date: .long, time: .shortened))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
+                    if currentArticle.publishedAt != .distantPast {
+                        Text(currentArticle.publishedAt.formatted(date: .long, time: .shortened))
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 if !currentArticle.plainSummary.isEmpty {
                     Text(currentArticle.plainSummary)
