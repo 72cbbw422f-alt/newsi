@@ -115,14 +115,18 @@ struct ContentView: View {
                 .overlay(Capsule().stroke(Color.primary.opacity(0.12), lineWidth: 1))
             }
             .accessibilityLabel("Öppna flöden och kategorier. \(unreadCount) olästa artiklar")
-            VStack(alignment: .leading, spacing: 1) {
-                Text("newsi")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
-                    .tracking(-1.1)
-                    .foregroundStyle(Color(red: 0.16, green: 0.31, blue: 0.49))
-                Text(selectedCategory ?? selection)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                NewsiMark()
+                    .frame(width: 34, height: 34)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("newsi")
+                        .font(.system(size: 27, weight: .bold, design: .rounded))
+                        .tracking(-1.1)
+                        .foregroundStyle(Color(red: 0.06, green: 0.20, blue: 0.32))
+                    Text(selectedCategory ?? selection)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
             }
             Button {
                 scrollToTopAction?()
@@ -163,10 +167,13 @@ struct ContentView: View {
         }
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("newsi")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
-                    .tracking(-1)
-                    .foregroundStyle(Color(red: 0.16, green: 0.31, blue: 0.49))
+                HStack(spacing: 9) {
+                    NewsiMark().frame(width: 38, height: 38)
+                    Text("newsi")
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .tracking(-1)
+                        .foregroundStyle(Color(red: 0.06, green: 0.20, blue: 0.32))
+                }
                 Spacer()
                 Button {
                     withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) { sidebarOpen = false }
@@ -480,36 +487,41 @@ private struct ArticleReaderView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 26) {
                 if let imageURL = currentArticle.imageURL {
                     CachedArticleImage(url: imageURL, height: 230, cornerRadius: 18)
+                        .padding(.bottom, 4)
                 }
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 12) {
                     Text(currentArticle.source.uppercased())
                         .font(.system(size: 11, weight: .bold))
                         .tracking(1)
                         .foregroundStyle(Color(red: 0.20, green: 0.40, blue: 0.61))
                     Text(currentArticle.title)
-                        .font(.system(size: 29, weight: .bold, design: .serif))
+                        .font(.system(size: 32, weight: .bold, design: .serif))
+                        .lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                     if currentArticle.publishedAt != .distantPast {
                         Text(currentArticle.publishedAt.formatted(date: .long, time: .shortened))
-                            .font(.system(size: 12))
+                            .font(.system(size: 13))
                             .foregroundStyle(.secondary)
                     }
                 }
                 if !currentArticle.plainSummary.isEmpty {
                     Text(currentArticle.plainSummary)
-                        .font(.system(size: 18))
-                        .lineSpacing(6)
-                        .foregroundStyle(Color.primary.opacity(0.85))
+                        .font(.system(size: 19, weight: .regular, design: .serif))
+                        .lineSpacing(9)
+                        .tracking(0.15)
+                        .foregroundStyle(Color.primary.opacity(0.88))
+                        .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 }
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Fortsätt läsa")
-                        .font(.headline)
+                        .font(.system(size: 18, weight: .semibold))
                     Text("Det här är sammanfattningen som nyhetskällan tillhandahåller. Öppna originalartikeln för hela texten.")
-                        .font(.subheadline)
+                        .font(.system(size: 15))
+                        .lineSpacing(4)
                         .foregroundStyle(.secondary)
                     Button {
                         openURL(currentArticle.link)
@@ -527,7 +539,11 @@ private struct ArticleReaderView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.white, in: RoundedRectangle(cornerRadius: 16))
             }
-            .padding(18)
+            .padding(.horizontal, 24)
+            .padding(.top, 22)
+            .padding(.bottom, 40)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
         }
         .background(Color(red: 0.97, green: 0.97, blue: 0.95))
         .navigationTitle("Artikel")
@@ -559,6 +575,7 @@ private struct ArticleReaderView: View {
         .sheet(isPresented: $showOriginalArticle) {
             InAppArticleBrowser(url: currentArticle.link)
                 .ignoresSafeArea()
+                .presentationDetents([.large])
         }
     }
 }
