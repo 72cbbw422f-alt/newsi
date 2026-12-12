@@ -271,7 +271,8 @@ final class FeedStore: ObservableObject {
     }
 
     func setFeed(_ feed: NewsFeed, enabled: Bool) {
-        guard let index = feeds.firstIndex(where: { $0.id == feed.id }) else { return }
+        guard let index = feeds.firstIndex(where: { $0.id == feed.id }),
+              feeds[index].isEnabled != enabled else { return }
         feeds[index].isEnabled = enabled
         saveFeeds()
     }
