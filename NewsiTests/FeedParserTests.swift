@@ -349,7 +349,6 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
-    @MainActor
     func testArticleOrderWithEqualDatesSurvivesStoreRelaunch() {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
