@@ -211,7 +211,7 @@ struct ContentView: View {
                 Image(systemName: icon)
                     .font(.system(size: 17, weight: .medium))
                     .frame(width: 24)
-                    .foregroundStyle(selected ? Color(red: 0.20, green: 0.38, blue: 0.57) : .secondary)
+                    .foregroundColor(selected ? Color(red: 0.20, green: 0.38, blue: 0.57) : .secondary)
                 Text(title)
                     .font(.system(size: 15, weight: selected ? .semibold : .medium))
                     .lineLimit(1)
