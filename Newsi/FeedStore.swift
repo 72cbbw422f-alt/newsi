@@ -64,6 +64,7 @@ final class FeedStore: ObservableObject {
     private let feedsFallbackKey = "newsi.feeds.fileFallback.v1"
     private let articlesFallbackKey = "newsi.articles.fileFallback.v1"
     private let articleLimit = 500
+    private let articleLoader: @Sendable (NewsFeed) async -> [NewsArticle]?
     private var searchIndex: [String: String] = [:]
 
     private var feedsFileURL: URL {
@@ -76,9 +77,13 @@ final class FeedStore: ObservableObject {
 
     init(
         storageDirectory: URL? = nil,
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        articleLoader: (@Sendable (NewsFeed) async -> [NewsArticle]?)? = nil
     ) {
         self.defaults = defaults
+        self.articleLoader = articleLoader ?? { feed in
+            await loadArticles(feed)
+        }
         self.storageDirectory = storageDirectory ?? FileManager.default.urls(
             for: .applicationSupportDirectory,
             in: .userDomainMask
@@ -151,6 +156,7 @@ final class FeedStore: ObservableObject {
 
             var refreshedArticles: [NewsArticle] = []
             var successfulFeeds = 0
+            let loadArticles = articleLoader
             await withTaskGroup(of: [NewsArticle]?.self) { group in
                 let maximumConcurrentRequests = 6
                 var nextFeedIndex = 0
