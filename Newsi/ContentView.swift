@@ -2,6 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
 import ImageIO
+import SafariServices
 
 struct ContentView: View {
     @EnvironmentObject private var store: FeedStore
@@ -10,6 +11,9 @@ struct ContentView: View {
     @State private var searchText = ""
     @State private var sidebarOpen = false
     @State private var selectedCategory: String?
+    @State private var scrollToTopAction: (() -> Void)?
+
+    private var unreadCount: Int { store.articles.filter { !$0.isRead }.count }
 
     private let tabs = ["För dig", "Upptäck", "Sparat", "Källor"]
 
@@ -84,13 +88,33 @@ struct ContentView: View {
             Button {
                 withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) { sidebarOpen = true }
             } label: {
-                Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.16, green: 0.31, blue: 0.49))
-                    .frame(width: 42, height: 42)
-                    .background(.white, in: Circle())
+                HStack(spacing: 10) {
+                    Image(systemName: "sidebar.left")
+                        .font(.system(size: 17, weight: .semibold))
+                    Rectangle().fill(Color.primary.opacity(0.12)).frame(width: 1, height: 26)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(selectedCategory ?? (selection == "För dig" ? "Home" : selection))
+                            .font(.system(size: 15, weight: .semibold))
+                        Text("Alla flöden")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    if unreadCount > 0 {
+                        Text(unreadCount > 999 ? "999+" : "\(unreadCount)")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(Color.black.opacity(0.06), in: Capsule())
+                    }
+                }
+                .foregroundStyle(Color(red: 0.16, green: 0.31, blue: 0.49))
+                .padding(.horizontal, 13)
+                .frame(height: 44)
+                .background(.white, in: Capsule())
+                .overlay(Capsule().stroke(Color.primary.opacity(0.12), lineWidth: 1))
             }
-            .accessibilityLabel("Öppna kategorier och källor")
+            .accessibilityLabel("Öppna flöden och kategorier. \(unreadCount) olästa artiklar")
             VStack(alignment: .leading, spacing: 1) {
                 Text("newsi")
                     .font(.system(size: 30, weight: .bold, design: .rounded))
@@ -100,6 +124,16 @@ struct ContentView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
             }
+            Button {
+                scrollToTopAction?()
+            } label: {
+                Image(systemName: "arrow.up.to.line")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 40, height: 40)
+                    .background(.white, in: Circle())
+            }
+            .accessibilityLabel("Till toppen, senaste artikeln")
             Spacer()
             Button {
                 Task { await store.refresh() }
@@ -229,8 +263,10 @@ struct ContentView: View {
 
     private var articleList: some View {
         let articles = visibleArticles
-        return ScrollView {
+        return ScrollViewReader { proxy in
+        ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
+                Color.clear.frame(height: 1).id("newsi-list-top")
                 HStack {
                     Text(selection == "Sparat" ? "Läs senare" : "Senaste nytt")
                         .font(.system(size: 23, weight: .bold, design: .rounded))
@@ -263,6 +299,14 @@ struct ContentView: View {
         }
         .refreshable { await store.refresh() }
         .searchable(text: $searchText, prompt: "Sök artiklar")
+        .onAppear {
+            scrollToTopAction = {
+                withAnimation(.easeInOut(duration: 0.35)) {
+                    proxy.scrollTo("newsi-list-top", anchor: .top)
+                }
+            }
+        }
+        }
     }
 }
 
@@ -427,7 +471,7 @@ private struct ArticleCard: View {
 
 private struct ArticleReaderView: View {
     @EnvironmentObject private var store: FeedStore
-    @Environment(\.openURL) private var openURL
+    @State private var showOriginalArticle = false
     let article: NewsArticle
 
     private var currentArticle: NewsArticle {
@@ -512,7 +556,23 @@ private struct ArticleReaderView: View {
             }
         }
         .onAppear { store.markRead(currentArticle) }
+        .sheet(isPresented: $showOriginalArticle) {
+            InAppArticleBrowser(url: currentArticle.link)
+                .ignoresSafeArea()
+        }
     }
+}
+
+private struct InAppArticleBrowser: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        let configuration = SFSafariViewController.Configuration()
+        configuration.entersReaderIfAvailable = true
+        return SFSafariViewController(url: url, configuration: configuration)
+    }
+
+    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
 
 private struct DiscoverView: View {
