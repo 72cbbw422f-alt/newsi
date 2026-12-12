@@ -165,7 +165,7 @@ final class FeedStore: ObservableObject {
                     let feed = enabledFeeds[nextFeedIndex]
                     nextFeedIndex += 1
                     group.addTask {
-                        await Self.loadArticles(from: feed)
+                        await loadArticles(feed)
                     }
                 }
 
@@ -178,7 +178,7 @@ final class FeedStore: ObservableObject {
                         let feed = enabledFeeds[nextFeedIndex]
                         nextFeedIndex += 1
                         group.addTask {
-                            await Self.loadArticles(from: feed)
+                            await loadArticles(feed)
                         }
                     }
                 }
