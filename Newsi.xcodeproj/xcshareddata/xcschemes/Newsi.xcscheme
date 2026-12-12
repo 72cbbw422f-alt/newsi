@@ -8,6 +8,9 @@
     </BuildActionEntries>
   </BuildAction>
   <TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="YES">
+    <EnvironmentVariables>
+      <EnvironmentVariable key="NEWSI_DISABLE_STARTUP_REFRESH" value="1" isEnabled="YES"/>
+    </EnvironmentVariables>
     <Testables>
       <TestableReference skipped="NO" parallelizable="NO">
         <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="B1000000000000000000000C" BuildableName="NewsiTests.xctest" BlueprintName="NewsiTests" ReferencedContainer="container:Newsi.xcodeproj"/>
