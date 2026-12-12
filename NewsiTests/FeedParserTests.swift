@@ -318,6 +318,37 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
+    func testMergeUsesStableOrderForArticlesWithSamePublicationDate() {
+        let store = makeIsolatedStore()
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let first = NewsArticle(
+            id: "feed|alpha",
+            title: "Alpha",
+            summary: "Alpha summary",
+            link: URL(string: "https://example.com/alpha")!,
+            source: "Example",
+            publishedAt: date,
+            imageURL: nil
+        )
+        let second = NewsArticle(
+            id: "feed|beta",
+            title: "Beta",
+            summary: "Beta summary",
+            link: URL(string: "https://example.com/beta")!,
+            source: "Example",
+            publishedAt: date,
+            imageURL: nil
+        )
+
+        XCTAssertTrue(store.merge([first, second]))
+        let originalOrder = store.articles.map(\\.id)
+        XCTAssertEqual(originalOrder, ["feed|alpha", "feed|beta"])
+
+        XCTAssertFalse(store.merge([second, first]))
+        XCTAssertEqual(store.articles.map(\\.id), originalOrder)
+    }
+
+    @MainActor
     func testMergeDeduplicatesSyndicatedArticleAndPreservesSavedState() {
         let store = makeIsolatedStore()
         let articleURL = URL(string: "https://example.com/shared-story")!
