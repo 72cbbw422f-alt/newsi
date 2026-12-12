@@ -82,7 +82,7 @@ final class FeedStore: ObservableObject {
     ) {
         self.defaults = defaults
         self.articleLoader = articleLoader ?? { feed in
-            await loadArticles(feed)
+            await Self.loadArticles(from: feed)
         }
         self.storageDirectory = storageDirectory ?? FileManager.default.urls(
             for: .applicationSupportDirectory,
