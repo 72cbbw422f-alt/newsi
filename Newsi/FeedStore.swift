@@ -179,9 +179,10 @@ final class FeedStore: ObservableObject {
             }
 
             if successfulFeeds > 0 {
-                merge(refreshedArticles)
+                if merge(refreshedArticles) {
+                    saveArticles()
+                }
                 lastUpdated = Date()
-                saveArticles()
             }
         } while refreshRequested
     }
@@ -284,7 +285,8 @@ final class FeedStore: ObservableObject {
         saveArticles()
     }
 
-    func merge(_ incoming: [NewsArticle]) {
+    @discardableResult
+    func merge(_ incoming: [NewsArticle]) -> Bool {
         var existing: [String: NewsArticle] = [:]
         var legacyIDsBySourceAndLink: [String: String] = [:]
         var idsByArticleLink: [String: String] = [:]
@@ -371,8 +373,16 @@ final class FeedStore: ObservableObject {
         let sortedArticles = existing.values.sorted { $0.publishedAt > $1.publishedAt }
         let savedArticles = sortedArticles.filter(\.isSaved)
         let recentArticles = Array(sortedArticles.filter { !$0.isSaved }.prefix(articleLimit))
-        articles = (savedArticles + recentArticles).sorted { $0.publishedAt > $1.publishedAt }
+        let mergedArticles = (savedArticles + recentArticles).sorted { $0.publishedAt > $1.publishedAt }
+
+        // A successful refresh can return the same feed contents repeatedly.
+        // Avoid publishing a new array and rebuilding the search index when
+        // nothing changed; the caller can also skip the corresponding disk write.
+        guard mergedArticles != articles else { return false }
+
+        articles = mergedArticles
         rebuildSearchIndex()
+        return true
     }
 
     private static func article(_ retained: NewsArticle, using duplicate: NewsArticle) -> NewsArticle {
