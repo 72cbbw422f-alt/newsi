@@ -36,6 +36,8 @@ struct ContentView: View {
             }
         }
         .task {
+            // Keep the XCTest host isolated from live RSS/network activity.
+            guard ProcessInfo.processInfo.environment["NEWSI_DISABLE_STARTUP_REFRESH"] != "1" else { return }
             await store.refresh()
         }
         .onChange(of: scenePhase) { _, phase in
