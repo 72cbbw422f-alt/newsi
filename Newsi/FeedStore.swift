@@ -378,7 +378,7 @@ final class FeedStore: ObservableObject {
             if $0.publishedAt != $1.publishedAt {
                 return $0.publishedAt > $1.publishedAt
             }
-            return $0.id.localizedStandardCompare($1.id) == .orderedAscending
+            return $0.id < $1.id
         }
         let savedArticles = sortedArticles.filter(\.isSaved)
         let recentArticles = Array(sortedArticles.filter { !$0.isSaved }.prefix(articleLimit))
@@ -386,7 +386,7 @@ final class FeedStore: ObservableObject {
             if $0.publishedAt != $1.publishedAt {
                 return $0.publishedAt > $1.publishedAt
             }
-            return $0.id.localizedStandardCompare($1.id) == .orderedAscending
+            return $0.id < $1.id
         }
 
         // A successful refresh can return the same feed contents repeatedly.
