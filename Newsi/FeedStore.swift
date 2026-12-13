@@ -15,9 +15,9 @@ struct NewsArticle: Identifiable, Codable, Hashable {
     var plainSummary: String {
         summary
             .replacingOccurrences(of: "(?is)<(script|style)[^>]*>.*?</\\1>", with: " ", options: .regularExpression)
-            .replacingOccurrences(of: "(?i)<br\\s*/?>", with: "\\n", options: .regularExpression)
-            .replacingOccurrences(of: "(?i)</p>|</div>", with: "\\n\\n", options: .regularExpression)
-            .replacingOccurrences(of: "(?i)</li>", with: "\\n", options: .regularExpression)
+            .replacingOccurrences(of: "(?i)<br\\s*/?>", with: "\n", options: .regularExpression)
+            .replacingOccurrences(of: "(?i)</p>|</div>", with: "\n\n", options: .regularExpression)
+            .replacingOccurrences(of: "(?i)</li>", with: "\n", options: .regularExpression)
             .replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
             .replacingOccurrences(of: "&nbsp;", with: " ")
             .replacingOccurrences(of: "&#39;", with: "'")
@@ -26,8 +26,8 @@ struct NewsArticle: Identifiable, Codable, Hashable {
             .replacingOccurrences(of: "&lt;", with: "<")
             .replacingOccurrences(of: "&gt;", with: ">")
              .replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
-            .replacingOccurrences(of: "\\n[ \\t]+", with: "\\n", options: .regularExpression)
-            .replacingOccurrences(of: "\\n{3,}", with: "\\n\\n", options: .regularExpression)
+            .replacingOccurrences(of: "\\n[ \\t]+", with: "\n", options: .regularExpression)
+            .replacingOccurrences(of: "\\n{3,}", with: "\n\n", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
