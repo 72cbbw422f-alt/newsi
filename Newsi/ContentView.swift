@@ -38,17 +38,12 @@ struct ContentView: View {
     private var newerArticleCount: Int {
         let articles = visibleArticles
         guard !articles.isEmpty else { return 0 }
-        let currentID = timelinePositionID.flatMap { id in
-            articles.contains(where: { $0.id == id }) ? id : nil
-        } ?? lastValidTimelinePositionID.flatMap { id in
-            articles.contains(where: { $0.id == id }) ? id : nil
-        } ?? articles.first?.id
-        guard let currentID,
+        // Never use a stale fallback ID for the visible counter: if SwiftUI has
+        // not reported a visible article yet, the list is at its first item.
+        guard let currentID = timelinePositionID,
               let position = articles.firstIndex(where: { $0.id == currentID }) else {
             return articles.count
         }
-        // Reeder-style remaining count: start with the full feed and count down
-        // as the reader advances through the timeline.
         return max(0, articles.count - position)
     }
 
@@ -174,12 +169,16 @@ struct ContentView: View {
                         Text(newerArticleCount > 999 ? "999+" : "\(newerArticleCount)")
                             .font(.system(size: 12, weight: .semibold))
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                         Image(systemName: "chevron.down")
                             .font(.system(size: 9, weight: .bold))
+                            .fixedSize()
                     }
                     .foregroundStyle(newerArticleCount > 0 ? Color(red: 0.20, green: 0.38, blue: 0.57) : .secondary)
-                    .padding(.horizontal, 9)
+                    .padding(.horizontal, 10)
                     .padding(.vertical, 7)
+                    .fixedSize(horizontal: true, vertical: false)
                     .background(Color.black.opacity(0.06), in: Capsule())
                 }
                 .accessibilityLabel("\(newerArticleCount) nya artiklar. Tidslinjeval")
@@ -377,13 +376,18 @@ struct ContentView: View {
             activeTimelineScopeKey = timelineScopeKey
             let savedPosition = UserDefaults.standard.string(forKey: timelineScopeKey)
                 ?? UserDefaults.standard.string(forKey: "newsi.timeline.position.v1")
-            if let savedPosition, articles.contains(where: { $0.id == savedPosition }) {
-                timelinePositionID = savedPosition
-                lastValidTimelinePositionID = savedPosition
-            } else {
-                let firstID = articles.first?.id
-                timelinePositionID = firstID
-                lastValidTimelinePositionID = firstID
+            let targetID = savedPosition.flatMap { saved in
+                articles.contains(where: { $0.id == saved }) ? saved : nil
+            } ?? articles.first?.id
+            timelinePositionID = targetID
+            lastValidTimelinePositionID = targetID
+            // Explicitly restore the actual scroll offset as well as the binding.
+            // This avoids showing a stale counter while the ScrollView starts at top.
+            if let targetID {
+                Task { @MainActor in
+                    await Task.yield()
+                    proxy.scrollTo(targetID, anchor: .top)
+                }
             }
         }
         .searchable(text: $searchText, prompt: "Sök artiklar")
