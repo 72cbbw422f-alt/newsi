@@ -930,4 +930,38 @@ final class FeedParserTests: XCTestCase {
         XCTAssertNil(RSSParser.parse(data: Data(xml.utf8), source: "Example", feedURL: feedURL))
     }
 
+
+    @MainActor
+    func testCustomCategoriesCanBeCreatedRenamedMovedAndPersisted() {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiCategoryTests-\\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiCategoryTests.\\(identifier)")!
+        let store = FeedStore(storageDirectory: directory, defaults: defaults)
+
+        store.createCategory("Film")
+        store.createCategory("Film")
+        XCTAssertTrue(store.categories.contains("Film"))
+
+        let feed = NewsFeed(
+            title: "MovieZine",
+            url: URL(string: "https://moviezine.se/feed")!,
+            category: "Nyheter"
+        )
+        store.feeds.append(feed)
+        store.moveFeed(feed, to: "Film")
+        XCTAssertEqual(store.feeds.first(where: { $0.id == feed.id })?.category, "Film")
+
+        store.renameCategory("Film", to: "Film & TV")
+        XCTAssertTrue(store.categories.contains("Film & TV"))
+        XCTAssertEqual(store.feeds.first(where: { $0.id == feed.id })?.category, "Film & TV")
+
+        let reloaded = FeedStore(storageDirectory: directory, defaults: defaults)
+        XCTAssertTrue(reloaded.categories.contains("Film & TV"))
+        XCTAssertEqual(reloaded.feeds.first(where: { $0.id == feed.id })?.category, "Film & TV")
+
+        reloaded.deleteCategory("Film & TV")
+        XCTAssertFalse(reloaded.categories.contains("Film & TV"))
+        XCTAssertEqual(reloaded.feeds.first(where: { $0.id == feed.id })?.category, "Okategoriserade")
+    }
 }
