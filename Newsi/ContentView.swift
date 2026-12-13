@@ -46,11 +46,15 @@ struct ContentView: View {
         let base = selection == "Sparat" ? store.savedArticles : store.articles
         let scoped = selectedFeedID.flatMap { feedID in
             store.feeds.first(where: { $0.id == feedID }).map { feed in
-                base.filter { $0.source == feed.title }
+                base.filter { article in
+                    article.sourceFeedID == feed.id
+                        || (article.sourceFeedID == nil && article.source == feed.title)
+                }
             }
         } ?? (selectedCategory.map { category in
             base.filter { article in
-                store.feeds.first(where: { $0.title == article.source })?.category == category
+                (article.sourceFeedID.flatMap { id in store.feeds.first(where: { $0.id == id })?.category }
+                    ?? store.feeds.first(where: { $0.title == article.source })?.category) == category
             }
         } ?? base)
         guard !searchText.isEmpty else { return scoped }
