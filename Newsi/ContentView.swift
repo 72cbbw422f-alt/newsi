@@ -13,8 +13,13 @@ struct ContentView: View {
     @State private var selectedCategory: String?
     @State private var selectedFeedID: UUID?
     @State private var scrollToTopAction: (() -> Void)?
+    @State private var timelinePositionID: String? = UserDefaults.standard.string(forKey: "newsi.timeline.position.v1")
 
-    private var unreadCount: Int { store.articles.filter { !$0.isRead }.count }
+    private var newerArticleCount: Int {
+        guard let timelinePositionID,
+              let position = store.articles.firstIndex(where: { $0.id == timelinePositionID }) else { return 0 }
+        return position
+    }
 
     private let tabs = ["För dig", "Upptäck", "Sparat", "Källor"]
 
@@ -104,8 +109,8 @@ struct ContentView: View {
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.secondary)
                     }
-                    if unreadCount > 0 {
-                        Text(unreadCount > 999 ? "999+" : "\(unreadCount)")
+                    if newerArticleCount > 0 {
+                        Text(newerArticleCount > 999 ? "999+" : "\(newerArticleCount)")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 9)
@@ -119,7 +124,7 @@ struct ContentView: View {
                 .background(.white, in: Capsule())
                 .overlay(Capsule().stroke(Color.primary.opacity(0.12), lineWidth: 1))
             }
-            .accessibilityLabel("Öppna flöden och kategorier. \(unreadCount) olästa artiklar")
+            .accessibilityLabel("Öppna flöden och kategorier. \(newerArticleCount) nya artiklar ovanför din position")
             VStack(alignment: .leading, spacing: 2) {
                 Image("NewsiLogo")
                     .resizable()
@@ -287,6 +292,7 @@ struct ContentView: View {
                 .padding(.top, 8)
                 ForEach(articles) { article in
                     ArticleCard(article: article)
+                        .id(article.id)
                 }
                 if articles.isEmpty {
                     Group {
@@ -306,7 +312,11 @@ struct ContentView: View {
             .padding(.horizontal, 18)
             .padding(.bottom, 30)
         }
-        .refreshable { await store.refresh() }
+         .refreshable { await store.refresh() }
+        .scrollPosition(id: $timelinePositionID, anchor: .top)
+        .onChange(of: timelinePositionID) { _, newValue in
+            if let newValue { UserDefaults.standard.set(newValue, forKey: "newsi.timeline.position.v1") }
+        }
         .searchable(text: $searchText, prompt: "Sök artiklar")
         .onAppear {
             scrollToTopAction = {
