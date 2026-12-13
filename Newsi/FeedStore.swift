@@ -236,12 +236,16 @@ final class FeedStore: ObservableObject {
 
     func deleteCategory(_ name: String) {
         guard categories.contains(name) else { return }
-        categories.removeAll { $0 == name }
         for index in feeds.indices where feeds[index].category == name {
             feeds[index].category = "Okategoriserade"
         }
-        if !feeds.isEmpty && !categories.contains("Okategoriserade") {
-            categories.append("Okategoriserade")
+        var remaining = categories.filter { $0 != name }
+        if feeds.contains(where: { $0.category == "Okategoriserade" }),
+           !remaining.contains("Okategoriserade") {
+            remaining.append("Okategoriserade")
+        }
+        storedCategories = remaining.sorted {
+            $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
         }
         saveCategories()
         saveFeeds()
