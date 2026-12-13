@@ -674,44 +674,30 @@ private struct InAppArticleBrowser: UIViewControllerRepresentable {
 
 private struct DiscoverView: View {
     @EnvironmentObject private var store: FeedStore
+    @State private var searchText = ""
+    @State private var selectedTopic = "news"
+    @State private var results: [DirectoryFeed] = []
+    @State private var isLoading = false
+    @State private var errorMessage: String?
+    @State private var requestTask: Task<Void, Never>?
 
-    // A small verified starter directory. Ranking and visibility are derived
-    // from the reader's own subscriptions; this is not global popularity data.
-    private let directory: [RecommendedFeed] = [
-        RecommendedFeed(name: "BBC News – World", category: "Världen", detail: "Internationella nyheter från BBC", url: "https://feeds.bbci.co.uk/news/world/rss.xml", symbol: "globe.europe.africa"),
-        RecommendedFeed(name: "9to5Mac", category: "Apple", detail: "Nyheter, rykten och guider om Apple", url: "https://9to5mac.com/feed/", symbol: "apple.logo"),
-        RecommendedFeed(name: "Ars Technica", category: "Teknik", detail: "Teknik, vetenskap och digital kultur", url: "https://feeds.arstechnica.com/arstechnica/index", symbol: "desktopcomputer"),
-        RecommendedFeed(name: "Engadget", category: "Teknik", detail: "Konsumentteknik och produktnyheter", url: "https://www.engadget.com/rss.xml", symbol: "desktopcomputer")
+    private let topics: [(title: String, tag: String)] = [
+        ("Nyheter", "news"),
+        ("Teknik", "technology"),
+        ("Vetenskap", "science"),
+        ("Programmering", "programming"),
+        ("Design", "design"),
+        ("Spel", "gaming"),
+        ("Ekonomi", "business"),
+        ("Världen", "world-news"),
+        ("Film", "movies"),
+        ("Musik", "music"),
+        ("Mat", "food"),
+        ("Resor", "travel")
     ]
 
-    private var availableRecommendations: [RecommendedFeed] {
-        directory.filter { !store.hasFeed(urlString: $0.url) }
-    }
-
-    private var followedCategories: [String] {
-        Array(Set(store.feeds.map { $0.category }.filter { !$0.isEmpty }))
-            .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
-    }
-
-    private var matchedRecommendations: [RecommendedFeed] {
-        let categories = Set(followedCategories.map(Self.normalizedCategory))
-        return availableRecommendations.filter {
-            categories.contains(Self.normalizedCategory($0.category))
-        }
-    }
-
-    private var otherRecommendations: [RecommendedFeed] {
-        availableRecommendations.filter { candidate in
-            !matchedRecommendations.contains(where: { $0.id == candidate.id })
-        }
-    }
-
-    private static func normalizedCategory(_ value: String) -> String {
-        let folded = value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-        if folded.contains("apple") || folded.contains("ios") || folded.contains("mac") { return "apple" }
-        if folded.contains("teknik") || folded.contains("tech") { return "teknik" }
-        if folded.contains("värld") || folded.contains("world") || folded.contains("nyhet") { return "världen" }
-        return folded
+    private var visibleResults: [DirectoryFeed] {
+        results.filter { !store.hasFeed(urlString: $0.url) }
     }
 
     var body: some View {
@@ -720,94 +706,203 @@ private struct DiscoverView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("Upptäck")
                         .font(.system(size: 25, weight: .bold, design: .rounded))
-                    Text("Hitta fler nyhetskällor till ditt bibliotek.")
+                    Text("Sök bland nyhetskällor och utforska ämnen.")
                         .foregroundStyle(.secondary)
                 }
 
-                if !store.feeds.isEmpty {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Utifrån dina källor")
-                            .font(.system(size: 17, weight: .semibold))
-                        Text("Förslag inom ämnen du redan följer.")
-                            .font(.system(size: 13))
-                            .foregroundStyle(.secondary)
+                HStack(spacing: 9) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Sök källor eller ämnen", text: $searchText)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                        .onSubmit { loadDirectory() }
+                    if !searchText.isEmpty {
+                        Button {
+                            searchText = ""
+                            loadDirectory()
+                        } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        }
+                        .accessibilityLabel("Rensa sökning")
                     }
-                    if matchedRecommendations.isEmpty {
-                        Text("Vi har ännu inga fler verifierade förslag inom dina kategorier.")
-                            .font(.system(size: 14))
-                            .foregroundStyle(.secondary)
-                            .padding(.vertical, 4)
-                    } else {
-                        ForEach(matchedRecommendations) { source in
-                            RecommendedFeedRow(source: source)
+                    Button("Sök") { loadDirectory() }
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                .padding(.horizontal, 13)
+                .padding(.vertical, 11)
+                .background(.white, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.primary.opacity(0.08)))
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(topics, id: \.tag) { topic in
+                            Button {
+                                selectedTopic = topic.tag
+                                searchText = ""
+                                loadDirectory()
+                            } label: {
+                                Text(topic.title)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(selectedTopic == topic.tag && searchText.isEmpty ? .white : Color.primary.opacity(0.75))
+                                    .padding(.horizontal, 13)
+                                    .padding(.vertical, 9)
+                                    .background(selectedTopic == topic.tag && searchText.isEmpty
+                                                ? Color(red: 0.20, green: 0.38, blue: 0.57)
+                                                : Color.white,
+                                                in: Capsule())
+                            }
                         }
                     }
                 }
 
-                if !otherRecommendations.isEmpty {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(store.feeds.isEmpty ? "Kom igång" : "Fler ämnen")
-                            .font(.system(size: 17, weight: .semibold))
-                        Text(store.feeds.isEmpty
-                             ? "Några verifierade källor att börja med."
-                             : "Andra källor från vår startkatalog.")
-                            .font(.system(size: 13))
+                HStack {
+                    Text(searchText.isEmpty ? (topics.first { $0.tag == selectedTopic }?.title ?? "Upptäck") : "Sökresultat")
+                        .font(.system(size: 17, weight: .semibold))
+                    Spacer()
+                    if isLoading {
+                        ProgressView().controlSize(.small)
+                    } else if !visibleResults.isEmpty {
+                        Text("\(visibleResults.count) källor")
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.secondary)
-                    }
-                    ForEach(otherRecommendations) { source in
-                        RecommendedFeedRow(source: source)
                     }
                 }
 
-                if availableRecommendations.isEmpty {
-                    Text("Du har lagt till alla källor i startkatalogen. Fler källor kan läggas till via Källor.")
+                if let errorMessage {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(errorMessage).font(.system(size: 13)).foregroundStyle(.secondary)
+                        Button("Försök igen") { loadDirectory() }
+                            .font(.system(size: 13, weight: .semibold))
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 14))
+                } else if visibleResults.isEmpty && !isLoading {
+                    Text("Inga nya källor hittades. Prova ett annat ämne eller sökord.")
                         .font(.system(size: 14))
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 8)
+                } else {
+                    ForEach(visibleResults) { source in
+                        DirectoryFeedRow(source: source)
+                    }
                 }
 
-                Text("Förslagen bygger på din prenumerationslista och en begränsad startkatalog. De är inte en global popularitetsranking.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
-                    .padding(.top, 4)
+                HStack(spacing: 5) {
+                    Text("Katalogdata från")
+                        .foregroundStyle(.tertiary)
+                    Link("rss.mobi", destination: URL(string: "https://rss.mobi/")!)
+                        .foregroundStyle(.secondary)
+                    Text("· Popularitet visas bara när katalogen lämnar sådana uppgifter.")
+                        .foregroundStyle(.tertiary)
+                }
+                .font(.system(size: 10))
+                .padding(.top, 3)
             }
             .padding(20)
+        }
+        .task {
+            if results.isEmpty { loadDirectory() }
+        }
+        .onDisappear {
+            requestTask?.cancel()
+        }
+    }
+
+    private func loadDirectory() {
+        requestTask?.cancel()
+        requestTask = Task {
+            await MainActor.run {
+                isLoading = true
+                errorMessage = nil
+            }
+            do {
+                var components = URLComponents(string: "https://rss.mobi/api/v1/feeds")!
+                components.queryItems = [
+                    URLQueryItem(name: "limit", value: "30"),
+                    URLQueryItem(name: searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "tag" : "q",
+                                 value: searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? selectedTopic : searchText)
+                ]
+                guard let url = components.url else { throw URLError(.badURL) }
+                var request = URLRequest(url: url)
+                request.timeoutInterval = 15
+                request.setValue("application/json", forHTTPHeaderField: "Accept")
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                    throw URLError(.badServerResponse)
+                }
+                let decoded = try JSONDecoder().decode(DirectoryResponse.self, from: data)
+                guard !Task.isCancelled else { return }
+                await MainActor.run {
+                    results = decoded.feeds
+                    isLoading = false
+                    errorMessage = nil
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                await MainActor.run {
+                    isLoading = false
+                    errorMessage = "Katalogen kunde inte hämtas just nu. Dina befintliga källor påverkas inte."
+                }
+            }
         }
     }
 }
 
-private struct RecommendedFeed: Identifiable {
-    let name: String
-    let category: String
-    let detail: String
-    let url: String
-    let symbol: String
-    var id: String { url }
+private struct DirectoryResponse: Decodable {
+    let feeds: [DirectoryFeed]
 }
 
-private struct RecommendedFeedRow: View {
-    @EnvironmentObject private var store: FeedStore
-    let source: RecommendedFeed
+private struct DirectoryFeed: Decodable, Identifiable {
+    let slug: String
+    let url: String
+    let title: String
+    let description: String?
+    let host: String?
+    let tags: [String]?
+    let subscribers: Int?
+    let rank: Double?
 
-    private var isAdded: Bool {
-        store.hasFeed(urlString: source.url)
+    var id: String { slug }
+}
+
+private struct DirectoryFeedRow: View {
+    @EnvironmentObject private var store: FeedStore
+    let source: DirectoryFeed
+
+    private var isAdded: Bool { store.hasFeed(urlString: source.url) }
+
+    private var subtitle: String {
+        if let description = source.description, !description.isEmpty { return description }
+        return source.host ?? source.url
     }
 
     var body: some View {
-        HStack(spacing: 13) {
-            Image(systemName: source.symbol)
-                .font(.system(size: 21))
+        HStack(spacing: 12) {
+            Image(systemName: "newspaper")
+                .font(.system(size: 19, weight: .medium))
                 .foregroundStyle(Color(red: 0.20, green: 0.38, blue: 0.57))
-                .frame(width: 48, height: 48)
+                .frame(width: 46, height: 46)
                 .background(Color(red: 0.91, green: 0.94, blue: 0.96), in: RoundedRectangle(cornerRadius: 13))
             VStack(alignment: .leading, spacing: 3) {
-                Text(source.name).font(.system(size: 16, weight: .semibold))
-                Text(source.detail).font(.system(size: 12)).foregroundStyle(.secondary)
-                Text(source.category.uppercased())
-                    .font(.system(size: 9, weight: .bold))
-                    .tracking(0.7)
-                    .foregroundStyle(Color(red: 0.20, green: 0.40, blue: 0.61))
-                    .padding(.top, 2)
+                Text(source.title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .lineLimit(2)
+                Text(subtitle)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                if let subscribers = source.subscribers, subscribers > 0 {
+                    Text("\(subscribers.formatted()) följare i katalogen")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(Color(red: 0.20, green: 0.40, blue: 0.61))
+                } else if let tag = source.tags?.first {
+                    Text(tag.uppercased())
+                        .font(.system(size: 9, weight: .bold))
+                        .tracking(0.6)
+                        .foregroundStyle(Color(red: 0.20, green: 0.40, blue: 0.61))
+                }
             }
             Spacer(minLength: 4)
             Button(action: addSource) {
@@ -818,15 +913,15 @@ private struct RecommendedFeedRow: View {
                     .background(isAdded ? Color.gray.opacity(0.12) : Color(red: 0.20, green: 0.38, blue: 0.57), in: Circle())
             }
             .disabled(isAdded)
-            .accessibilityLabel(isAdded ? "Redan tillagd" : "Lägg till \(source.name)")
+            .accessibilityLabel(isAdded ? "Redan tillagd" : "Lägg till \(source.title)")
         }
         .padding(13)
         .background(.white, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func addSource() {
-        guard !store.hasFeed(urlString: source.url) else { return }
-        store.addFeed(title: source.name, urlString: source.url, category: source.category)
+        guard !isAdded else { return }
+        store.addFeed(title: source.title, urlString: source.url, category: source.tags?.first ?? "Importerade")
         Task { await store.refresh() }
     }
 }
