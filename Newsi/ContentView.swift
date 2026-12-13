@@ -15,7 +15,8 @@ struct ContentView: View {
     @State private var scrollToTopAction: (() -> Void)?
     @State private var scrollToTimelineAction: (() -> Void)?
     @State private var scrollToTodayAction: (() -> Void)?
-    @State private var timelinePositionID: String? = UserDefaults.standard.string(forKey: "newsi.timeline.position.v1")
+    @State private var timelinePositionID: String?
+    @State private var activeTimelineScopeKey = "newsi.timeline.position.section.För dig"
 
     private var timelineScopeKey: String {
         if let selectedFeedID { return "newsi.timeline.position.feed.\(selectedFeedID.uuidString)" }
@@ -335,9 +336,10 @@ struct ContentView: View {
          .refreshable { await store.refresh() }
         .scrollPosition(id: $timelinePositionID, anchor: .top)
          .onChange(of: timelinePositionID) { _, newValue in
-            if let newValue { UserDefaults.standard.set(newValue, forKey: timelineScopeKey) }
+            if let newValue { UserDefaults.standard.set(newValue, forKey: activeTimelineScopeKey) }
         }
         .onChange(of: timelineScopeKey) { _, key in
+            activeTimelineScopeKey = key
             timelinePositionID = UserDefaults.standard.string(forKey: key)
         }
         .onChange(of: articles.count) { _, _ in
@@ -347,7 +349,9 @@ struct ContentView: View {
             timelinePositionID = articles.first?.id
         }
         .onAppear {
+            activeTimelineScopeKey = timelineScopeKey
             let savedPosition = UserDefaults.standard.string(forKey: timelineScopeKey)
+                ?? UserDefaults.standard.string(forKey: "newsi.timeline.position.v1")
             if let savedPosition, articles.contains(where: { $0.id == savedPosition }) {
                 timelinePositionID = savedPosition
             } else {
