@@ -345,8 +345,14 @@ struct ContentView: View {
                 }
                 .padding(.top, 8)
                 ForEach(articles) { article in
-                    ArticleCard(article: article)
-                        .id(article.id)
+                    ArticleCard(article: article) {
+                        // Persist the actual feed anchor before navigation changes
+                        // the visible scroll hierarchy.
+                        if let position = timelinePositionID ?? lastValidTimelinePositionID {
+                            UserDefaults.standard.set(position, forKey: activeTimelineScopeKey)
+                        }
+                    }
+                    .id(article.id)
                 }
                 if articles.isEmpty {
                     Group {
@@ -542,6 +548,7 @@ private struct CachedArticleImage: View {
 private struct ArticleCard: View {
     @EnvironmentObject private var store: FeedStore
     let article: NewsArticle
+    var onOpen: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
@@ -585,6 +592,7 @@ private struct ArticleCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .simultaneousGesture(TapGesture().onEnded { onOpen() })
             HStack {
                 NavigationLink(value: article) {
                     Label("Öppna artikel", systemImage: "arrow.up.right")
@@ -592,6 +600,7 @@ private struct ArticleCard: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
+                .simultaneousGesture(TapGesture().onEnded { onOpen() })
                 Spacer()
                 Button { store.toggleSaved(article) } label: {
                     Label(article.isSaved ? "Sparad" : "Spara", systemImage: article.isSaved ? "bookmark.fill" : "bookmark")
