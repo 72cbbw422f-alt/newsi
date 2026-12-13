@@ -51,7 +51,8 @@ struct ContentView: View {
 
         return articles.enumerated().reduce(into: 0) { count, entry in
             let (index, article) = entry
-            if index >= currentPosition && article.publishedAt > previousAppVisitAt {
+            let discoveryDate = article.firstSeenAt ?? article.publishedAt
+            if index >= currentPosition && discoveryDate > previousAppVisitAt {
                 count += 1
             }
         }
