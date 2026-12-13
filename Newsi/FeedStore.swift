@@ -9,6 +9,8 @@ struct NewsArticle: Identifiable, Codable, Hashable {
     let source: String
     var sourceFeedID: UUID? = nil
     let publishedAt: Date
+    /// When Newsi first discovered this article; nil on older cached records.
+    var firstSeenAt: Date? = nil
     let imageURL: URL?
     var isRead: Bool = false
     var isSaved: Bool = false
@@ -512,6 +514,7 @@ final class FeedStore: ObservableObject {
                     source: old.source,
                     sourceFeedID: old.sourceFeedID,
                     publishedAt: item.publishedAt,
+                    firstSeenAt: old.firstSeenAt ?? old.publishedAt,
                     imageURL: item.imageURL ?? old.imageURL,
                     isRead: old.isRead,
                     isSaved: old.isSaved
@@ -535,14 +538,17 @@ final class FeedStore: ObservableObject {
                     title: item.title, summary: item.summary,
                     link: item.link, source: isSyndicatedMatch ? old.source : item.source,
                     sourceFeedID: isSyndicatedMatch ? old.sourceFeedID : item.sourceFeedID,
-                    publishedAt: item.publishedAt, imageURL: item.imageURL ?? old.imageURL,
+                    publishedAt: item.publishedAt, firstSeenAt: old.firstSeenAt ?? old.publishedAt,
+                    imageURL: item.imageURL ?? old.imageURL,
                     isRead: old.isRead, isSaved: old.isSaved
                 )
                 existing[merged.id] = merged
                 legacyIDsBySourceAndLink[legacyKey] = merged.id
                 idsByArticleLink[linkKey] = merged.id
             } else {
-                existing[item.id] = item
+                var newlyDiscovered = item
+                newlyDiscovered.firstSeenAt = Date()
+                existing[item.id] = newlyDiscovered
                 legacyIDsBySourceAndLink[legacyKey] = item.id
                 idsByArticleLink[linkKey] = item.id
             }
@@ -581,6 +587,7 @@ final class FeedStore: ObservableObject {
             id: retained.id, title: retained.title, summary: retained.summary,
             link: retained.link, source: retained.source,
             sourceFeedID: retained.sourceFeedID ?? duplicate.sourceFeedID, publishedAt: retained.publishedAt,
+            firstSeenAt: retained.firstSeenAt ?? retained.publishedAt,
             imageURL: retained.imageURL ?? duplicate.imageURL,
             isRead: retained.isRead, isSaved: retained.isSaved
         )
