@@ -44,18 +44,17 @@ struct ContentView: View {
         let articles = visibleArticles
         guard !articles.isEmpty else { return 0 }
 
-        // Count only articles published since the previous app session.
-        // As the reader scrolls down, articles above the current position
-        // leave the counter instead of counting the entire cached feed.
+        // Count newly discovered articles between the current position and
+        // the top of the feed. Moving upward past them reduces the count;
+        // reaching the top (or using the Top button) makes it zero.
         let currentPosition = timelinePositionID
             .flatMap { id in articles.firstIndex(where: { $0.id == id }) } ?? 0
 
         return articles.enumerated().reduce(into: 0) { count, entry in
             let (index, article) = entry
-            // The badge represents stories published since the previous visit,
-            // not stories first downloaded by this installation. This also
-            // correctly counts older articles that were already cached.
-            if index >= currentPosition && (article.firstSeenAt ?? article.publishedAt) > previousAppVisitAt {
+            // New stories are above the last-visit anchor in newest-first order.
+            // They remain counted until the reader scrolls upward past them.
+            if index < currentPosition && (article.firstSeenAt ?? article.publishedAt) > previousAppVisitAt {
                 count += 1
             }
         }
