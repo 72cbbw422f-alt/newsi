@@ -1129,6 +1129,26 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
+    func testEmptyCategoryCanBeRenamedAndSurvivesRelaunch() {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiEmptyCategoryRename-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiEmptyCategoryRename.\(identifier)")!
+        let store = FeedStore(storageDirectory: directory, defaults: defaults)
+
+        store.createCategory("Lokalt")
+        store.renameCategory("Lokalt", to: "Lokala nyheter")
+
+        XCTAssertFalse(store.categories.contains("Lokalt"))
+        XCTAssertTrue(store.categories.contains("Lokala nyheter"))
+        XCTAssertFalse(store.feeds.contains { $0.category == "Lokala nyheter" })
+
+        let relaunched = FeedStore(storageDirectory: directory, defaults: defaults)
+        XCTAssertTrue(relaunched.categories.contains("Lokala nyheter"))
+        XCTAssertFalse(relaunched.categories.contains("Lokalt"))
+    }
+
+    @MainActor
     func testNestedOPMLFoldersAreImportedAsCategoryPathAndPersisted() throws {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
