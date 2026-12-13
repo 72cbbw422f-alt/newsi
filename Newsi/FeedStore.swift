@@ -31,15 +31,14 @@ struct NewsArticle: Identifiable, Codable, Hashable {
         let parsed = decoded.contains("<") ? parseHTML("<html><body>\(decoded)</body></html>") : firstPass
         let source = parsed ?? firstPass
         if let source {
-            var value = AttributedString(source)
-            value = value.replacingOccurrences(of: "\\u{00a0}", with: " ")
-            return value
+            return AttributedString(source)
         }
         return AttributedString(summary)
     }
 
     var plainSummary: String {
         String(attributedSummary.characters)
+            .replacingOccurrences(of: "\\u{00a0}", with: " ")
             .replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
             .replacingOccurrences(of: "\\n[ \\t]+", with: "\\n", options: .regularExpression)
             .replacingOccurrences(of: "\\n{3,}", with: "\\n\\n", options: .regularExpression)
