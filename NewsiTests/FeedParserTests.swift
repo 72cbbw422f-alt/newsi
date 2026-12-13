@@ -331,6 +331,9 @@ final class FeedParserTests: XCTestCase {
         XCTAssertTrue(store.merge([refreshed]))
         XCTAssertEqual(store.articles.first?.firstSeenAt, firstSeen)
 
+        // Persist through the same save path used by user-visible article changes.
+        store.markRead(refreshed)
+
         let relaunched = FeedStore(storageDirectory: directory, defaults: defaults)
         XCTAssertEqual(relaunched.articles.first?.firstSeenAt, firstSeen)
     }
