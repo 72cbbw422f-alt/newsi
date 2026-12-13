@@ -97,19 +97,6 @@ struct ContentView: View {
                 .zIndex(1)
         }
         }
-        .overlay(alignment: .leading) {
-            if !sidebarOpen {
-                Color.clear
-                    .frame(width: 38)
-                    .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 8).onEnded { value in
-                        if value.translation.width > 28 && abs(value.translation.height) < 70 {
-                            withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) { sidebarOpen = true }
-                        }
-                    })
-                    .ignoresSafeArea()
-            }
-        }
         .task {
             // Keep the XCTest host isolated from live RSS/network activity.
             guard ProcessInfo.processInfo.environment["NEWSI_DISABLE_STARTUP_REFRESH"] != "1" else { return }
