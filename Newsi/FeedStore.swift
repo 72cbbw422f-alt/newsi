@@ -73,7 +73,7 @@ struct NewsArticle: Identifiable, Codable, Hashable {
             options: .regularExpression
         )
         let decoded: String
-        if let data = ("<html><body>\\(withoutTags)</body></html>").data(using: .utf8),
+        if let data = ("<html><body>\(withoutTags)</body></html>").data(using: .utf8),
            let value = try? NSAttributedString(
              data: data,
              options: [
@@ -87,14 +87,15 @@ struct NewsArticle: Identifiable, Codable, Hashable {
             decoded = withoutTags
         }
         return decoded
-            .replacingOccurrences(of: paragraphMarker, with: "\\n\\n")
-            .replacingOccurrences(of: lineBreakMarker, with: "\\n")
-            .replacingOccurrences(of: "\\u{00a0}", with: " ")
+            .replacingOccurrences(of: paragraphMarker, with: "\n\n")
+            .replacingOccurrences(of: lineBreakMarker, with: "\n")
+            .replacingOccurrences(of: "\u{00a0}", with: " ")
             .replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
-            .replacingOccurrences(of: "\\n[ \\t]+", with: "\\n", options: .regularExpression)
-            .replacingOccurrences(of: "\\n{3,}", with: "\\n\\n", options: .regularExpression)
+            .replacingOccurrences(of: "\n[ \t]+", with: "\n", options: .regularExpression)
+            .replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-    }}
+    }
+}
 
 struct OPMLImportResult {
     let imported: Int
