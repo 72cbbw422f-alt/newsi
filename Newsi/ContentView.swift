@@ -368,14 +368,8 @@ struct ContentView: View {
             } ?? articles.first?.id
             timelinePositionID = targetID
             lastValidTimelinePositionID = targetID
-            // Explicitly restore the actual scroll offset as well as the binding.
-            // This avoids showing a stale counter while the ScrollView starts at top.
-            if let targetID {
-                Task { @MainActor in
-                    await Task.yield()
-                    proxy.scrollTo(targetID, anchor: .top)
-                }
-            }
+            // Restore through scrollPosition's binding only. Calling scrollTo
+            // here can assert when the target is not yet materialized by LazyVStack.
         }
         .searchable(text: $searchText, prompt: "Sök artiklar")
         .onAppear {
