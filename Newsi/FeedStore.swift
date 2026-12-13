@@ -27,12 +27,12 @@ struct NewsArticle: Identifiable, Codable, Hashable {
         func preserveBlockSpacing(_ html: String) -> String {
             html.replacingOccurrences(
                 of: "(?i)</(p|div|section|article|li|h[1-6])\\s*>",
-                with: "\\n\\n",
+                with: "\n\n",
                 options: .regularExpression
             )
             .replacingOccurrences(
                 of: "(?i)<br\\s*/?>",
-                with: "\\n",
+                with: "\n",
                 options: .regularExpression
             )
         }
