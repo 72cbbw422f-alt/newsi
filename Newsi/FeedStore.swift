@@ -212,6 +212,71 @@ final class FeedStore: ObservableObject {
         }
     }
 
+
+    func createCategory(_ name: String) {
+        let cleaned = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty,
+              !categories.contains(where: { $0.localizedCaseInsensitiveCompare(cleaned) == .orderedSame }) else { return }
+        categories.append(cleaned)
+        saveCategories()
+    }
+
+    func renameCategory(_ oldName: String, to newName: String) {
+        let cleaned = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty,
+              !categories.contains(where: { $0.localizedCaseInsensitiveCompare(cleaned) == .orderedSame && $0 != oldName }) else { return }
+        for index in feeds.indices where feeds[index].category == oldName {
+            feeds[index].category = cleaned
+        }
+        categories = categories.map { $0 == oldName ? cleaned : $0 }
+        saveCategories()
+        saveFeeds()
+    }
+
+    func deleteCategory(_ name: String) {
+        guard categories.contains(name) else { return }
+        categories.removeAll { $0 == name }
+        for index in feeds.indices where feeds[index].category == name {
+            feeds[index].category = "Okategoriserade"
+        }
+        if !feeds.isEmpty && !categories.contains("Okategoriserade") {
+            categories.append("Okategoriserade")
+        }
+        saveCategories()
+        saveFeeds()
+    }
+
+    func moveFeed(_ feed: NewsFeed, to category: String) {
+        guard categories.contains(category),
+              let index = feeds.firstIndex(where: { $0.id == feed.id }),
+              feeds[index].category != category else { return }
+        feeds[index].category = category
+        saveFeeds()
+    }
+
+    var categories: [String] {
+        get { storedCategories }
+        set { storedCategories = newValue.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }; saveCategories() }
+    }
+
+    private var storedCategories: [String] {
+        get {
+            if let data = defaults.data(forKey: categoriesKey),
+               let decoded = try? JSONDecoder().decode([String].self, from: data) { return decoded }
+            return Array(Set(feeds.map(\\.category)))
+        }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: categoriesKey) }
+    }
+
+    private let categoriesKey = "newsi.categories.v1"
+
+    private func saveCategories() {
+        let names = Array(Set(storedCategories + feeds.map(\\.category))).sorted {
+            $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+        }
+        defaults.set(try? JSONEncoder().encode(names), forKey: categoriesKey)
+    }
+
     func addFeed(title: String, urlString: String, category: String) {
         let cleaned = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: cleaned),
