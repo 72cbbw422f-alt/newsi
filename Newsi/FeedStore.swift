@@ -293,23 +293,33 @@ final class FeedStore: ObservableObject {
               !hasFeed(url: url) else { return }
 
         let resolvedCategory = cleanedCategory.isEmpty ? "Okategoriserade" : cleanedCategory
-        if !categories.contains(where: { $0.localizedCaseInsensitiveCompare(resolvedCategory) == .orderedSame }) {
+        let existingCategory = categories.first {
+            $0.localizedCaseInsensitiveCompare(resolvedCategory) == .orderedSame
+        }
+        let canonicalCategory = existingCategory ?? resolvedCategory
+        if existingCategory == nil {
             createCategory(resolvedCategory)
         }
-        let canonicalCategory = categories.first {
-            $0.localizedCaseInsensitiveCompare(resolvedCategory) == .orderedSame
-        } ?? resolvedCategory
 
+        let cleanedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         feeds.append(NewsFeed(
-            title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? (url.host ?? "Nyhetskälla")
-                : title.trimmingCharacters(in: .whitespacesAndNewlines),
+            title: cleanedTitle.isEmpty ? (url.host ?? "Nyhetskälla") : cleanedTitle,
             url: url,
             category: canonicalCategory
         ))
         saveFeeds()
         saveCategories()
-    }t url = URL(string: item.url),
+    }
+
+    func importOPML(data: Data) throws -> OPMLImportResult {
+        let parsed = try OPMLParser.parse(data: data)
+        var knownURLs = Set(feeds.map { Self.normalizedFeedURL($0.url) })
+        var imported = 0
+        var duplicates = 0
+        var invalid = parsed.invalid
+
+        for item in parsed.feeds {
+            guard let url = URL(string: item.url),
                   let scheme = url.scheme?.lowercased(),
                   ["http", "https"].contains(scheme),
                   url.host != nil else {
