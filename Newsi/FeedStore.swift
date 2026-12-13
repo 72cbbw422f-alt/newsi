@@ -52,11 +52,42 @@ struct NewsArticle: Identifiable, Codable, Hashable {
     }
 
     var plainSummary: String {
-        String(attributedSummary.characters)
-            .replacingOccurrences(of: "\\u{00a0}", with: " ")
-            .replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
-            .replacingOccurrences(of: "\\n[ \\t]+", with: "\\n", options: .regularExpression)
-            .replacingOccurrences(of: "\\n{3,}", with: "\\n\\n", options: .regularExpression)
+        // Extract block boundaries before stripping markup. HTML importers often
+        // collapse adjacent paragraph elements into one continuous text run.
+        let separator = "\u{E000}"
+        let withBoundaries = summary
+            .replacingOccurrences(
+                of: "(?i)</(p|div|section|article|li|h[1-6])\s*>",
+                with: separator + separator,
+                options: .regularExpression
+            )
+            .replacingOccurrences(
+                of: "(?i)<br\s*/?>",
+                with: separator,
+                options: .regularExpression
+            )
+        let withoutTags = withBoundaries.replacingOccurrences(
+            of: "<[^>]+>",
+            with: "",
+            options: .regularExpression
+        )
+        let decodedParts = withoutTags.components(separatedBy: separator).map { part -> String in
+            guard let data = ("<html><body>\(part)</body></html>").data(using: .utf8),
+                  let decoded = try? NSAttributedString(
+                    data: data,
+                    options: [
+                        .documentType: NSAttributedString.DocumentType.html,
+                        .characterEncoding: String.Encoding.utf8.rawValue
+                    ],
+                    documentAttributes: nil
+                  ) else { return part }
+            return decoded.string
+        }
+        return decodedParts.joined(separator: "\n")
+            .replacingOccurrences(of: "\u{00a0}", with: " ")
+            .replacingOccurrences(of: "[ \t]+", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "\n[ \t]+", with: "\n", options: .regularExpression)
+            .replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
