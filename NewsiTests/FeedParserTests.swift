@@ -233,6 +233,60 @@ final class FeedParserTests: XCTestCase {
         XCTAssertTrue(secondFeed?.first?.id.contains("story-123") == true)
     }
 
+    func testParserAttachesStableSourceFeedIdentity() {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <rss version="2.0">
+          <channel>
+            <item>
+              <title>Same display name story</title>
+              <link>https://example.com/same-name-story</link>
+            </item>
+          </channel>
+        </rss>
+        """
+        let firstFeedID = UUID()
+        let secondFeedID = UUID()
+
+        let first = RSSParser.parse(
+            data: Data(xml.utf8), source: "Same source name",
+            feedURL: feedURL, sourceFeedID: firstFeedID
+        )
+        let second = RSSParser.parse(
+            data: Data(xml.utf8), source: "Same source name",
+            feedURL: URL(string: "https://another.example/feed.xml")!,
+            sourceFeedID: secondFeedID
+        )
+
+        XCTAssertEqual(first?.first?.sourceFeedID, firstFeedID)
+        XCTAssertEqual(second?.first?.sourceFeedID, secondFeedID)
+        XCTAssertNotEqual(first?.first?.sourceFeedID, second?.first?.sourceFeedID)
+    }
+
+    func testLegacyArticleJSONDecodesWithoutSourceFeedIdentity() throws {
+        let legacyJSON = """
+        {
+          "id": "legacy-feed|story-1",
+          "title": "Legacy headline",
+          "summary": "Legacy summary",
+          "link": "https://example.com/legacy-story",
+          "source": "Legacy source",
+          "publishedAt": 0,
+          "imageURL": null,
+          "isRead": false,
+          "isSaved": true
+        }
+        """
+
+        let article = try JSONDecoder().decode(NewsArticle.self, from: Data(legacyJSON.utf8))
+
+        XCTAssertEqual(article.id, "legacy-feed|story-1")
+        XCTAssertEqual(article.title, "Legacy headline")
+        XCTAssertNil(article.sourceFeedID)
+        XCTAssertFalse(article.isRead)
+        XCTAssertTrue(article.isSaved)
+    }
+
     @MainActor
     private func makeIsolatedStore() -> FeedStore {
         let identifier = UUID().uuidString
