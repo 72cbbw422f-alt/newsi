@@ -935,8 +935,8 @@ final class FeedParserTests: XCTestCase {
     func testCustomCategoriesCanBeCreatedRenamedMovedAndPersisted() {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsiCategoryTests-\\(identifier)", isDirectory: true)
-        let defaults = UserDefaults(suiteName: "NewsiCategoryTests.\\(identifier)")!
+            .appendingPathComponent("NewsiCategoryTests-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiCategoryTests.\(identifier)")!
         let store = FeedStore(storageDirectory: directory, defaults: defaults)
 
         store.createCategory("Film")
