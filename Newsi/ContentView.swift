@@ -346,11 +346,12 @@ struct ContentView: View {
                 .padding(.top, 8)
                 ForEach(articles) { article in
                     ArticleCard(article: article) {
-                        // Persist the actual feed anchor before navigation changes
-                        // the visible scroll hierarchy.
-                        if let position = timelinePositionID ?? lastValidTimelinePositionID {
-                            UserDefaults.standard.set(position, forKey: activeTimelineScopeKey)
-                        }
+                        // Save the exact card being opened as the return anchor.
+                        // scrollPosition can still contain the previous item during
+                        // the NavigationLink tap transaction.
+                        timelinePositionID = article.id
+                        lastValidTimelinePositionID = article.id
+                        UserDefaults.standard.set(article.id, forKey: activeTimelineScopeKey)
                     }
                     .id(article.id)
                 }
