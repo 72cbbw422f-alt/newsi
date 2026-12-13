@@ -1106,4 +1106,55 @@ final class FeedParserTests: XCTestCase {
         XCTAssertFalse(reloaded.categories.contains("Film & TV"))
         XCTAssertEqual(reloaded.feeds.first(where: { $0.id == feed.id })?.category, "Okategoriserade")
     }
+
+    @MainActor
+    func testEmptyCustomCategorySurvivesRelaunchAndCanBeDeleted() {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiEmptyCategoryTests-\\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiEmptyCategoryTests.\\(identifier)")!
+        let store = FeedStore(storageDirectory: directory, defaults: defaults)
+
+        store.createCategory("Lokal")
+        XCTAssertTrue(store.categories.contains("Lokal"))
+        XCTAssertFalse(store.feeds.contains { $0.category == "Lokal" })
+
+        let relaunched = FeedStore(storageDirectory: directory, defaults: defaults)
+        XCTAssertTrue(relaunched.categories.contains("Lokal"))
+
+        relaunched.deleteCategory("Lokal")
+        XCTAssertFalse(relaunched.categories.contains("Lokal"))
+        let afterDeletion = FeedStore(storageDirectory: directory, defaults: defaults)
+        XCTAssertFalse(afterDeletion.categories.contains("Lokal"))
+    }
+
+    @MainActor
+    func testNestedOPMLFoldersAreImportedAsCategoryPathAndPersisted() throws {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiNestedOPMLImport-\\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiNestedOPMLImport.\\(identifier)")!
+        let store = FeedStore(storageDirectory: directory, defaults: defaults)
+        let opml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <opml version="2.0">
+          <body>
+            <outline text="Teknik">
+              <outline text="Apple">
+                <outline text="Mac news" xmlUrl="https://example.com/mac.xml"/>
+              </outline>
+            </outline>
+          </body>
+        </opml>
+        """
+
+        let result = try store.importOPML(data: Data(opml.utf8))
+        XCTAssertEqual(result.imported, 1)
+        XCTAssertEqual(store.feeds.first(where: { $0.url.host == "example.com" })?.category, "Teknik / Apple")
+
+        let relaunched = FeedStore(storageDirectory: directory, defaults: defaults)
+        XCTAssertTrue(relaunched.categories.contains("Teknik / Apple"))
+        XCTAssertEqual(relaunched.feeds.first(where: { $0.url.host == "example.com" })?.category, "Teknik / Apple")
+    }
+
 }
