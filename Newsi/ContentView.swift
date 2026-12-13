@@ -428,24 +428,29 @@ private struct CachedArticleImage: View {
     @State private var image: UIImage?
 
     var body: some View {
-        Group {
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                Rectangle()
-                    .fill(Color.gray.opacity(0.10))
-                    .overlay {
-                        Image(systemName: "newspaper")
-                            .foregroundStyle(.tertiary)
-                    }
+        GeometryReader { geometry in
+            ZStack {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipped()
+                } else {
+                    Rectangle()
+                        .fill(Color.gray.opacity(0.10))
+                        .overlay {
+                            Image(systemName: "newspaper")
+                                .foregroundStyle(.tertiary)
+                        }
+                }
             }
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         }
         .frame(maxWidth: .infinity)
-        .frame(height: height)
+        .aspectRatio(16 / 9, contentMode: .fit)
+        .frame(maxHeight: height)
         .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         .task(id: url) {
             await loadImage()
         }
