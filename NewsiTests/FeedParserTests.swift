@@ -803,6 +803,50 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
+    func testAddFeedUsesCanonicalCategoryAndFallbackForBlankCategory() {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiAddFeedCategoryTests-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiAddFeedCategoryTests.\(identifier)")!
+        let store = FeedStore(storageDirectory: directory, defaults: defaults)
+
+        store.createCategory("Teknik")
+        store.addFeed(
+            title: "First source",
+            urlString: "https://first.example.com/feed.xml",
+            category: "  teknik  "
+        )
+        store.addFeed(
+            title: "Second source",
+            urlString: "https://second.example.com/feed.xml",
+            category: "   "
+        )
+
+        XCTAssertEqual(
+            store.feeds.first(where: { $0.url.host == "first.example.com" })?.category,
+            "Teknik"
+        )
+        XCTAssertEqual(
+            store.feeds.first(where: { $0.url.host == "second.example.com" })?.category,
+            "Okategoriserade"
+        )
+        XCTAssertEqual(
+            store.categories.filter { $0.localizedCaseInsensitiveCompare("Teknik") == .orderedSame }.count,
+            1
+        )
+
+        let relaunched = FeedStore(storageDirectory: directory, defaults: defaults)
+        XCTAssertEqual(
+            relaunched.feeds.first(where: { $0.url.host == "first.example.com" })?.category,
+            "Teknik"
+        )
+        XCTAssertEqual(
+            relaunched.feeds.first(where: { $0.url.host == "second.example.com" })?.category,
+            "Okategoriserade"
+        )
+    }
+
+    @MainActor
     func testSettingFeedToCurrentValueDoesNotRewriteFeedStore() throws {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
