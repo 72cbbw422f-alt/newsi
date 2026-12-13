@@ -285,6 +285,7 @@ final class FeedStore: ObservableObject {
               !hasFeed(url: url) else { return }
         feeds.append(NewsFeed(title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? (url.host ?? "Nyhetskälla") : title.trimmingCharacters(in: .whitespacesAndNewlines), url: url, category: category))
         saveFeeds()
+        saveCategories()
     }
 
     func importOPML(data: Data) throws -> OPMLImportResult {
@@ -318,7 +319,10 @@ final class FeedStore: ObservableObject {
             imported += 1
         }
 
-        if imported > 0 { saveFeeds() }
+        if imported > 0 {
+            saveFeeds()
+            saveCategories()
+        }
         return OPMLImportResult(imported: imported, duplicates: duplicates, invalid: invalid)
     }
 
