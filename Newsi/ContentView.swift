@@ -684,15 +684,8 @@ private struct DiscoverView: View {
         RecommendedFeed(name: "Engadget", category: "Teknik", detail: "Konsumentteknik och produktnyheter", url: "https://www.engadget.com/rss.xml", symbol: "desktopcomputer")
     ]
 
-    private var subscribedURLs: Set<String> {
-        Set(store.feeds.map { FeedStore.normalizedFeedURL($0.url) })
-    }
-
     private var availableRecommendations: [RecommendedFeed] {
-        directory.filter { source in
-            guard let url = URL(string: source.url) else { return false }
-            return !subscribedURLs.contains(FeedStore.normalizedFeedURL(url))
-        }
+        directory.filter { !store.hasFeed(urlString: $0.url) }
     }
 
     private var followedCategories: [String] {
