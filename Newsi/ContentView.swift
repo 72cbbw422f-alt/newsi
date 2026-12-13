@@ -178,11 +178,8 @@ struct ContentView: View {
             .background(.white, in: Capsule())
             .overlay(Capsule().stroke(Color.primary.opacity(0.10), lineWidth: 1))
 
-            Image("NewsiLogo")
-                .resizable()
-                .scaledToFit()
+            NewsiWordmark()
                 .frame(width: 104, height: 42)
-                .accessibilityLabel("Newsi")
 
             Button {
                 Task { await store.refresh() }
@@ -210,11 +207,8 @@ struct ContentView: View {
         let categories = store.categories
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Image("NewsiLogo")
-                    .resizable()
-                    .scaledToFit()
+                NewsiWordmark()
                     .frame(width: 150, height: 58, alignment: .leading)
-                    .accessibilityLabel("Newsi")
                 Spacer()
                 Button {
                     withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) { sidebarOpen = false }
@@ -395,6 +389,27 @@ struct ContentView: View {
     }
 }
 
+
+private struct NewsiWordmark: View {
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "newspaper")
+                .font(.system(size: 27, weight: .semibold))
+                .overlay(alignment: .topTrailing) {
+                    Circle()
+                        .fill(Color(red: 0.94, green: 0.36, blue: 0.25))
+                        .frame(width: 6, height: 6)
+                        .offset(x: -1, y: 1)
+                }
+            Text("newsi")
+                .font(.system(size: 26, weight: .bold, design: .rounded))
+                .tracking(-1.3)
+        }
+        .foregroundStyle(Color(red: 0.07, green: 0.17, blue: 0.27))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Newsi")
+    }
+}
 
 private enum ArticleImageCache {
     static let images: NSCache<NSURL, UIImage> = {
