@@ -697,6 +697,10 @@ final class FeedParserTests: XCTestCase {
         XCTAssertEqual(store.articles.first?.sourceFeedID, feedID)
         XCTAssertEqual(store.articles.first?.title, "Updated headline")
 
+        // Persist the merged cache through the same user-state write path used
+        // by read/saved actions before simulating a relaunch.
+        store.markRead(refreshed)
+
         let relaunchedStore = FeedStore(storageDirectory: directory, defaults: defaults)
         XCTAssertEqual(relaunchedStore.articles.first?.sourceFeedID, feedID)
         XCTAssertEqual(relaunchedStore.articles.first?.title, "Updated headline")
