@@ -334,10 +334,19 @@ final class FeedStore: ObservableObject {
             }
 
             let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let importedCategory = item.category.trimmingCharacters(in: .whitespacesAndNewlines)
+            let requestedCategory = importedCategory.isEmpty ? "Importerade" : importedCategory
+            let canonicalCategory = categories.first {
+                $0.localizedCaseInsensitiveCompare(requestedCategory) == .orderedSame
+            } ?? requestedCategory
+            if !categories.contains(where: { $0.localizedCaseInsensitiveCompare(requestedCategory) == .orderedSame }) {
+                createCategory(requestedCategory)
+            }
+
             feeds.append(NewsFeed(
                 title: title.isEmpty ? (url.host ?? "Nyhetskälla") : title,
                 url: url,
-                category: item.category.isEmpty ? "Importerade" : item.category
+                category: canonicalCategory
             ))
             imported += 1
         }
