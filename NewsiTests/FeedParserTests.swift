@@ -663,6 +663,45 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
+    func testMergePreservesSourceFeedIdentityAcrossRefresh() {
+        let store = makeIsolatedStore()
+        let feedID = UUID()
+        let original = NewsArticle(
+            id: "https://example.com/feed.xml|story-identity",
+            title: "Original headline",
+            summary: "Original summary",
+            link: URL(string: "https://example.com/story-identity")!,
+            source: "Same display name",
+            sourceFeedID: feedID,
+            publishedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            imageURL: nil
+        )
+        let refreshed = NewsArticle(
+            id: original.id,
+            title: "Updated headline",
+            summary: "Updated summary",
+            link: original.link,
+            source: original.source,
+            sourceFeedID: feedID,
+            publishedAt: Date(timeIntervalSince1970: 1_800_000_100),
+            imageURL: nil
+        )
+
+        XCTAssertTrue(store.merge([original]))
+        XCTAssertTrue(store.merge([refreshed]))
+        XCTAssertEqual(store.articles.count, 1)
+        XCTAssertEqual(store.articles.first?.sourceFeedID, feedID)
+        XCTAssertEqual(store.articles.first?.title, "Updated headline")
+
+        let relaunchedStore = FeedStore(
+            storageDirectory: FileManager.default.temporaryDirectory
+                .appendingPathComponent("NewsiSourceIdentityReload-\\(UUID().uuidString)", isDirectory: true),
+            defaults: UserDefaults(suiteName: "NewsiSourceIdentityReload.\\(UUID().uuidString)")!
+        )
+        XCTAssertTrue(relaunchedStore.articles.isEmpty)
+    }
+
+    @MainActor
     func testMergeKeepsSyndicatedArticleUnreadIfOriginalWasUnread() {
         let store = makeIsolatedStore()
         let articleURL = URL(string: "https://example.com/unread-story")!
