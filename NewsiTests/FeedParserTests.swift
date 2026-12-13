@@ -1149,6 +1149,34 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
+    func testOPMLImportReusesExistingCategoryIgnoringCaseAndWhitespace() throws {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiOPMLCategoryCanonicalization-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiOPMLCategoryCanonicalization.\(identifier)")!
+        let store = FeedStore(storageDirectory: directory, defaults: defaults)
+        store.createCategory("Teknik / Apple")
+
+        let opml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <opml version="2.0">
+          <body>
+            <outline text="TEKNIK">
+              <outline text=" apple ">
+                <outline text="New source" xmlUrl="https://example.com/new.xml"/>
+              </outline>
+            </outline>
+          </body>
+        </opml>
+        """
+
+        let result = try store.importOPML(data: Data(opml.utf8))
+        XCTAssertEqual(result.imported, 1)
+        XCTAssertEqual(store.feeds.first(where: { $0.url.host == "example.com" })?.category, "Teknik / Apple")
+        XCTAssertEqual(store.categories.filter { $0.localizedCaseInsensitiveCompare("Teknik / Apple") == .orderedSame }.count, 1)
+    }
+
+    @MainActor
     func testNestedOPMLFoldersAreImportedAsCategoryPathAndPersisted() throws {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
