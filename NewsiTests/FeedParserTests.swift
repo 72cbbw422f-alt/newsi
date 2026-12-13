@@ -1111,8 +1111,8 @@ final class FeedParserTests: XCTestCase {
     func testEmptyCustomCategorySurvivesRelaunchAndCanBeDeleted() {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsiEmptyCategoryTests-\\(identifier)", isDirectory: true)
-        let defaults = UserDefaults(suiteName: "NewsiEmptyCategoryTests.\\(identifier)")!
+            .appendingPathComponent("NewsiEmptyCategoryTests-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiEmptyCategoryTests.\(identifier)")!
         let store = FeedStore(storageDirectory: directory, defaults: defaults)
 
         store.createCategory("Lokal")
@@ -1152,8 +1152,8 @@ final class FeedParserTests: XCTestCase {
     func testNestedOPMLFoldersAreImportedAsCategoryPathAndPersisted() throws {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsiNestedOPMLImport-\\(identifier)", isDirectory: true)
-        let defaults = UserDefaults(suiteName: "NewsiNestedOPMLImport.\\(identifier)")!
+            .appendingPathComponent("NewsiNestedOPMLImport-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiNestedOPMLImport.\(identifier)")!
         let store = FeedStore(storageDirectory: directory, defaults: defaults)
         let opml = """
         <?xml version="1.0" encoding="utf-8"?>
