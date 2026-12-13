@@ -573,7 +573,7 @@ private struct ArticleCard: View {
 
 private struct ArticleReaderView: View {
     @EnvironmentObject private var store: FeedStore
-    @Environment(\\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var dismiss
     @State private var showOriginalArticle = false
     let article: NewsArticle
 
