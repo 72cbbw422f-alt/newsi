@@ -675,23 +675,108 @@ private struct InAppArticleBrowser: UIViewControllerRepresentable {
 private struct DiscoverView: View {
     @EnvironmentObject private var store: FeedStore
 
-    private let recommendations: [RecommendedFeed] = [
+    // A small verified starter directory. Ranking and visibility are derived
+    // from the reader's own subscriptions; this is not global popularity data.
+    private let directory: [RecommendedFeed] = [
         RecommendedFeed(name: "BBC News – World", category: "Världen", detail: "Internationella nyheter från BBC", url: "https://feeds.bbci.co.uk/news/world/rss.xml", symbol: "globe.europe.africa"),
         RecommendedFeed(name: "9to5Mac", category: "Apple", detail: "Nyheter, rykten och guider om Apple", url: "https://9to5mac.com/feed/", symbol: "apple.logo"),
         RecommendedFeed(name: "Ars Technica", category: "Teknik", detail: "Teknik, vetenskap och digital kultur", url: "https://feeds.arstechnica.com/arstechnica/index", symbol: "desktopcomputer"),
         RecommendedFeed(name: "Engadget", category: "Teknik", detail: "Konsumentteknik och produktnyheter", url: "https://www.engadget.com/rss.xml", symbol: "desktopcomputer")
     ]
 
+    private var subscribedURLs: Set<String> {
+        Set(store.feeds.map { FeedStore.normalizedFeedURL($0.url) })
+    }
+
+    private var availableRecommendations: [RecommendedFeed] {
+        directory.filter { source in
+            guard let url = URL(string: source.url) else { return false }
+            return !subscribedURLs.contains(FeedStore.normalizedFeedURL(url))
+        }
+    }
+
+    private var followedCategories: [String] {
+        Array(Set(store.feeds.map { $0.category }.filter { !$0.isEmpty }))
+            .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }
+
+    private var matchedRecommendations: [RecommendedFeed] {
+        let categories = Set(followedCategories.map(Self.normalizedCategory))
+        return availableRecommendations.filter {
+            categories.contains(Self.normalizedCategory($0.category))
+        }
+    }
+
+    private var otherRecommendations: [RecommendedFeed] {
+        availableRecommendations.filter { candidate in
+            !matchedRecommendations.contains(where: { $0.id == candidate.id })
+        }
+    }
+
+    private static func normalizedCategory(_ value: String) -> String {
+        let folded = value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        if folded.contains("apple") || folded.contains("ios") || folded.contains("mac") { return "apple" }
+        if folded.contains("teknik") || folded.contains("tech") { return "teknik" }
+        if folded.contains("värld") || folded.contains("world") || folded.contains("nyhet") { return "världen" }
+        return folded
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Upptäck")
-                    .font(.system(size: 25, weight: .bold, design: .rounded))
-                Text("Lägg till redaktioner direkt i ditt nyhetsflöde.")
-                    .foregroundStyle(.secondary)
-                ForEach(recommendations) { source in
-                    RecommendedFeedRow(source: source)
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Upptäck")
+                        .font(.system(size: 25, weight: .bold, design: .rounded))
+                    Text("Hitta fler nyhetskällor till ditt bibliotek.")
+                        .foregroundStyle(.secondary)
                 }
+
+                if !store.feeds.isEmpty {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Utifrån dina källor")
+                            .font(.system(size: 17, weight: .semibold))
+                        Text("Förslag inom ämnen du redan följer.")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                    }
+                    if matchedRecommendations.isEmpty {
+                        Text("Vi har ännu inga fler verifierade förslag inom dina kategorier.")
+                            .font(.system(size: 14))
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 4)
+                    } else {
+                        ForEach(matchedRecommendations) { source in
+                            RecommendedFeedRow(source: source)
+                        }
+                    }
+                }
+
+                if !otherRecommendations.isEmpty {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(store.feeds.isEmpty ? "Kom igång" : "Fler ämnen")
+                            .font(.system(size: 17, weight: .semibold))
+                        Text(store.feeds.isEmpty
+                             ? "Några verifierade källor att börja med."
+                             : "Andra källor från vår startkatalog.")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(otherRecommendations) { source in
+                        RecommendedFeedRow(source: source)
+                    }
+                }
+
+                if availableRecommendations.isEmpty {
+                    Text("Du har lagt till alla källor i startkatalogen. Fler källor kan läggas till via Källor.")
+                        .font(.system(size: 14))
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 8)
+                }
+
+                Text("Förslagen bygger på din prenumerationslista och en begränsad startkatalog. De är inte en global popularitetsranking.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.tertiary)
+                    .padding(.top, 4)
             }
             .padding(20)
         }
