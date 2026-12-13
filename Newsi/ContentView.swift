@@ -355,17 +355,23 @@ struct ContentView: View {
          .refreshable { await store.refresh() }
         .scrollPosition(id: $timelinePositionID, anchor: .top)
          .onChange(of: timelinePositionID) { _, newValue in
-            if let newValue { UserDefaults.standard.set(newValue, forKey: activeTimelineScopeKey) }
+            guard let newValue, articles.contains(where: { $0.id == newValue }) else { return }
+            lastValidTimelinePositionID = newValue
+            UserDefaults.standard.set(newValue, forKey: activeTimelineScopeKey)
         }
         .onChange(of: timelineScopeKey) { _, key in
             activeTimelineScopeKey = key
-            timelinePositionID = UserDefaults.standard.string(forKey: key)
+            let savedPosition = UserDefaults.standard.string(forKey: key)
+            timelinePositionID = savedPosition
+            lastValidTimelinePositionID = savedPosition
         }
         .onChange(of: articles.count) { _, _ in
             guard !articles.isEmpty else { return }
             if let current = timelinePositionID,
                articles.contains(where: { $0.id == current }) { return }
-            timelinePositionID = articles.first?.id
+            let firstID = articles.first?.id
+            timelinePositionID = firstID
+            lastValidTimelinePositionID = firstID
         }
         .onAppear {
             activeTimelineScopeKey = timelineScopeKey
@@ -373,8 +379,11 @@ struct ContentView: View {
                 ?? UserDefaults.standard.string(forKey: "newsi.timeline.position.v1")
             if let savedPosition, articles.contains(where: { $0.id == savedPosition }) {
                 timelinePositionID = savedPosition
+                lastValidTimelinePositionID = savedPosition
             } else {
-                timelinePositionID = articles.first?.id
+                let firstID = articles.first?.id
+                timelinePositionID = firstID
+                lastValidTimelinePositionID = firstID
             }
         }
         .searchable(text: $searchText, prompt: "Sök artiklar")
