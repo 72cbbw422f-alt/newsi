@@ -67,7 +67,7 @@ final class FeedParserTests: XCTestCase {
         XCTAssertEqual(articles?.count, 1)
         XCTAssertTrue(articles?.first?.plainSummary.contains("First paragraph") == true)
         XCTAssertTrue(articles?.first?.plainSummary.contains("Second paragraph") == true)
-        XCTAssertTrue(articles?.first?.plainSummary.contains("\\n\\n") == true)
+        XCTAssertTrue(articles?.first?.plainSummary.contains("\n\n") == true)
     }
 
     func testOPMLPreservesNestedFolderCategories() throws {
