@@ -385,8 +385,8 @@ final class FeedParserTests: XCTestCase {
     func testMalformedRSSRefreshPreservesCacheAndDoesNotAdvanceLastUpdated() async {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsiMalformedRefreshTests-\\(identifier)", isDirectory: true)
-        let defaults = UserDefaults(suiteName: "NewsiMalformedRefreshTests.\\(identifier)")!
+            .appendingPathComponent("NewsiMalformedRefreshTests-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiMalformedRefreshTests.\(identifier)")!
         let malformedData = Data("<html><body>Temporary server error</body></html>".utf8)
         let malformedLoader: @Sendable (NewsFeed) async -> [NewsArticle]? = { feed in
             RSSParser.parse(data: malformedData, source: feed.title, feedURL: feed.url)
@@ -666,8 +666,8 @@ final class FeedParserTests: XCTestCase {
     func testMergePreservesSourceFeedIdentityAcrossRefreshAndRelaunch() {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsiSourceIdentityReload-\\(identifier)", isDirectory: true)
-        let defaults = UserDefaults(suiteName: "NewsiSourceIdentityReload.\\(identifier)")!
+            .appendingPathComponent("NewsiSourceIdentityReload-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiSourceIdentityReload.\(identifier)")!
         let store = FeedStore(storageDirectory: directory, defaults: defaults)
         let feedID = UUID()
         let original = NewsArticle(
@@ -779,8 +779,8 @@ final class FeedParserTests: XCTestCase {
     func testOPMLImportRejectsUnsupportedSchemesAndKeepsValidFeeds() throws {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsiOPMLValidationTests-\\(identifier)", isDirectory: true)
-        let defaults = UserDefaults(suiteName: "NewsiOPMLValidationTests.\\(identifier)")!
+            .appendingPathComponent("NewsiOPMLValidationTests-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiOPMLValidationTests.\(identifier)")!
         let store = FeedStore(storageDirectory: directory, defaults: defaults)
         let opml = """
         <?xml version="1.0" encoding="utf-8"?>
