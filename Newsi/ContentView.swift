@@ -746,29 +746,22 @@ private struct SourcesView: View {
     @State private var showImport = false
     @State private var showImportResult = false
     @State private var importMessage = ""
+    @State private var showCategoryEditor = false
+    @State private var editingCategory: String?
+    @State private var categoryName = ""
 
-    private var feedCategories: [String] {
-        Array(Set(store.feeds.map(\.category))).sorted {
-            $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
-        }
-    }
+    private var feedCategories: [String] { store.categories }
 
     private static func readOPMLData(from url: URL) throws -> Data {
         let didStartAccess = url.startAccessingSecurityScopedResource()
-        defer {
-            if didStartAccess { url.stopAccessingSecurityScopedResource() }
-        }
-
+        defer { if didStartAccess { url.stopAccessingSecurityScopedResource() } }
         var coordinationError: NSError?
         var readError: Error?
         var result: Data?
         let coordinator = NSFileCoordinator(filePresenter: nil)
         coordinator.coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
-            do {
-                result = try Data(contentsOf: coordinatedURL, options: [.mappedIfSafe])
-            } catch {
-                readError = error
-            }
+            do { result = try Data(contentsOf: coordinatedURL, options: [.mappedIfSafe]) }
+            catch { readError = error }
         }
         if let coordinationError { throw coordinationError }
         if let readError { throw readError }
@@ -780,42 +773,115 @@ private struct SourcesView: View {
 
     var body: some View {
         List {
+            Section {
+                ForEach(feedCategories, id: \.self) { category in
+                    HStack {
+                        Label(category, systemImage: "folder")
+                        Spacer()
+                        Text("\(store.feeds.filter { $0.category == category }.count)")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                        Menu {
+                            Button("Byt namn", systemImage: "pencil") {
+                                editingCategory = category
+                                categoryName = category
+                                showCategoryEditor = true
+                            }
+                            Button("Ta bort kategori", systemImage: "trash", role: .destructive) {
+                                store.deleteCategory(category)
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis").foregroundStyle(.secondary).padding(8)
+                        }
+                    }
+                }
+                Button {
+                    editingCategory = nil
+                    categoryName = ""
+                    showCategoryEditor = true
+                } label: {
+                    Label("Skapa kategori", systemImage: "plus")
+                }
+            } header: {
+                Text("Mina kategorier")
+            } footer: {
+                Text("Kategorier kan finnas tomma. När du tar bort en kategori flyttas dess källor till Okategoriserade.")
+            }
+
             ForEach(feedCategories, id: \.self) { category in
                 Section(category) {
                     ForEach(store.feeds.filter { $0.category == category }.sorted {
                         $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
                     }) { feed in
-                        HStack {
+                        HStack(spacing: 10) {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(feed.title).font(.body.weight(.medium))
                                 Text(feed.url.host ?? feed.url.absoluteString)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
+                                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
-                            Spacer()
-                            Toggle("Aktiv", isOn: Binding(get: { feed.isEnabled }, set: { value in
-                                store.setFeed(feed, enabled: value)
-                            }))
-                            .labelsHidden()
+                            Spacer(minLength: 4)
+                            Menu {
+                                ForEach(feedCategories, id: \.self) { target in
+                                    Button {
+                                        store.moveFeed(feed, to: target)
+                                    } label: {
+                                        if target == feed.category {
+                                            Label(target, systemImage: "checkmark")
+                                        } else {
+                                            Text(target)
+                                        }
+                                    }
+                                }
+                            } label: {
+                                Image(systemName: "folder.badge.gearshape")
+                                    .foregroundStyle(.secondary)
+                                    .padding(6)
+                            }
+                            Toggle("Aktiv", isOn: Binding(get: { feed.isEnabled }, set: { store.setFeed(feed, enabled: $0) }))
+                                .labelsHidden()
                         }
                     }
                 }
             }
-            Section("Flytta prenumerationer") {
+
+            Section("Import och prenumerationer") {
                 Button { showImport = true } label: {
                     Label("Importera OPML från Reeder", systemImage: "square.and.arrow.down")
                 }
-                Text("Importera alla RSS-flöden från en OPML-export. Mappar och kategorier följer med där de finns i filen.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Button { showAdd = true } label: {
-                Label("Lägg till RSS-källa", systemImage: "plus")
+                Button { showAdd = true } label: {
+                    Label("Lägg till RSS-källa", systemImage: "plus")
+                }
             }
         }
         .scrollContentBackground(.hidden)
         .sheet(isPresented: $showAdd) { AddFeedView() }
+        .sheet(isPresented: $showCategoryEditor) {
+            NavigationStack {
+                Form {
+                    TextField("Kategorins namn", text: $categoryName)
+                        .textInputAutocapitalization(.words)
+                }
+                .navigationTitle(editingCategory == nil ? "Ny kategori" : "Byt namn")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Avbryt") { showCategoryEditor = false }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Spara") {
+                            if let editingCategory {
+                                store.renameCategory(editingCategory, to: categoryName)
+                            } else {
+                                store.createCategory(categoryName)
+                            }
+                            showCategoryEditor = false
+                        }
+                        .disabled(categoryName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+            }
+            .presentationDetents([.medium])
+        }
         .sheet(isPresented: $showImport) {
             OPMLDocumentPicker { result in
                 do {
@@ -825,21 +891,17 @@ private struct SourcesView: View {
                         throw NSError(domain: "Newsi.OPMLImport", code: 3, userInfo: [NSLocalizedDescriptionKey: "Filen är tom. Exportera OPML-filen igen och försök på nytt."])
                     }
                     let summary = try store.importOPML(data: data)
-                    importMessage = "Importerade: \(summary.imported)\nRedan fanns: \(summary.duplicates)\nKunde inte läsas: \(summary.invalid)"
-                    if summary.imported > 0 {
-                        Task { await store.refresh() }
-                    }
+                    importMessage = "Importerade: \\(summary.imported)\\nRedan fanns: \\(summary.duplicates)\\nKunde inte läsas: \\(summary.invalid)"
+                    if summary.imported > 0 { Task { await store.refresh() } }
                 } catch {
-                    importMessage = "Importen misslyckades: \(error.localizedDescription)"
+                    importMessage = "Importen misslyckades: \\(error.localizedDescription)"
                 }
                 showImportResult = true
             }
         }
         .alert("OPML-import", isPresented: $showImportResult) {
             Button("OK", role: .cancel) { }
-        } message: {
-            Text(importMessage)
-        }
+        } message: { Text(importMessage) }
     }
 }
 
