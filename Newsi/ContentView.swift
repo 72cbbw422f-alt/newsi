@@ -16,6 +16,7 @@ struct ContentView: View {
     @State private var scrollToTimelineAction: (() -> Void)?
     @State private var scrollToTodayAction: (() -> Void)?
     @State private var timelinePositionID: String?
+    @State private var lastValidTimelinePositionID: String?
     @State private var activeTimelineScopeKey = "newsi.timeline.position.section.För dig"
 
     private var activeFeedSubtitle: String {
@@ -35,9 +36,20 @@ struct ContentView: View {
     }
 
     private var newerArticleCount: Int {
-        guard let timelinePositionID,
-              let position = visibleArticles.firstIndex(where: { $0.id == timelinePositionID }) else { return 0 }
-        return position
+        let articles = visibleArticles
+        guard !articles.isEmpty else { return 0 }
+        let currentID = timelinePositionID.flatMap { id in
+            articles.contains(where: { $0.id == id }) ? id : nil
+        } ?? lastValidTimelinePositionID.flatMap { id in
+            articles.contains(where: { $0.id == id }) ? id : nil
+        } ?? articles.first?.id
+        guard let currentID,
+              let position = articles.firstIndex(where: { $0.id == currentID }) else {
+            return articles.count
+        }
+        // Reeder-style remaining count: start with the full feed and count down
+        // as the reader advances through the timeline.
+        return max(0, articles.count - position)
     }
 
     private let tabs = ["För dig", "Upptäck", "Sparat", "Källor"]
