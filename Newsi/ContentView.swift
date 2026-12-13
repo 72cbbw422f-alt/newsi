@@ -109,22 +109,17 @@ struct ContentView: View {
         }
         }
         .onAppear {
+            // Compare against the timestamp from the previous app launch.
+            // Persist this session's start immediately; do not overwrite it
+            // when the app enters the background, or newly discovered items
+            // from this session would be lost from the next visit's count.
+            let now = Date()
             if let previousVisit = UserDefaults.standard.object(forKey: appVisitTimestampKey) as? Date {
                 previousAppVisitAt = previousVisit
             } else {
-                // A first launch has no earlier session to compare against.
-                let now = Date()
                 previousAppVisitAt = now
-                UserDefaults.standard.set(now, forKey: appVisitTimestampKey)
             }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background {
-                UserDefaults.standard.set(Date(), forKey: appVisitTimestampKey)
-            } else if phase == .active,
-                      let previousVisit = UserDefaults.standard.object(forKey: appVisitTimestampKey) as? Date {
-                previousAppVisitAt = previousVisit
-            }
+            UserDefaults.standard.set(now, forKey: appVisitTimestampKey)
         }
         .task {
             // Keep the XCTest host isolated from live RSS/network activity.
