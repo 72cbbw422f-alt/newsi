@@ -51,8 +51,10 @@ struct ContentView: View {
 
         return articles.enumerated().reduce(into: 0) { count, entry in
             let (index, article) = entry
-            let discoveryDate = article.firstSeenAt ?? article.publishedAt
-            if index >= currentPosition && discoveryDate > previousAppVisitAt {
+            // The badge represents stories published since the previous visit,
+            // not stories first downloaded by this installation. This also
+            // correctly counts older articles that were already cached.
+            if index >= currentPosition && article.publishedAt > previousAppVisitAt {
                 count += 1
             }
         }
@@ -201,7 +203,9 @@ struct ContentView: View {
             .overlay(Capsule().stroke(Color.primary.opacity(0.10), lineWidth: 1))
 
             NewsiWordmark()
-                .frame(width: 104, height: 42)
+                .frame(width: 88, height: 42)
+                .minimumScaleFactor(0.75)
+                .layoutPriority(1)
 
             Button {
                 Task { await store.refresh() }
@@ -432,8 +436,10 @@ private struct NewsiWordmark: View {
                         .offset(x: -1, y: 1)
                 }
             Text("newsi")
-                .font(.system(size: 26, weight: .bold, design: .rounded))
-                .tracking(-1.3)
+                .font(.system(size: 21, weight: .bold, design: .rounded))
+                .tracking(-1.1)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
         .foregroundStyle(Color(red: 0.07, green: 0.17, blue: 0.27))
         .accessibilityElement(children: .ignore)
