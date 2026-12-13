@@ -688,22 +688,6 @@ private struct SourcesView: View {
         }
     }
 
-    private static func readImportedFile(from url: URL) throws -> Data {
-        var coordinationError: NSError?
-        var readResult: Result<Data, Error>?
-        let coordinator = NSFileCoordinator()
-        coordinator.coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
-            readResult = Result { try Data(contentsOf: coordinatedURL) }
-        }
-        if let coordinationError { throw coordinationError }
-        guard let readResult else {
-            throw NSError(domain: "Newsi.OPMLImport", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Filen kunde inte läsas från Filer."
-            ])
-        }
-        return try readResult.get()
-    }
-
     var body: some View {
         List {
             ForEach(feedCategories, id: \.self) { category in
@@ -742,33 +726,56 @@ private struct SourcesView: View {
         }
         .scrollContentBackground(.hidden)
         .sheet(isPresented: $showAdd) { AddFeedView() }
-        .fileImporter(
-            isPresented: $showImport,
-            // OPML files are often exposed by Files/iCloud Drive as a dynamic UTI
-            // that does not conform to public.xml. Allow file selection here and
-            // validate the actual document with OPMLParser after reading it.
-            allowedContentTypes: [.item]
-        ) { result in
-            do {
-                let url = try result.get()
-                let hasAccess = url.startAccessingSecurityScopedResource()
-                defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
-                let data = try Self.readImportedFile(from: url)
-                let summary = try store.importOPML(data: data)
-                importMessage = "Importerade: \(summary.imported)\nRedan fanns: \(summary.duplicates)\nKunde inte läsas: \(summary.invalid)"
-                if summary.imported > 0 {
-                    Task { await store.refresh() }
+        .sheet(isPresented: $showImport) {
+            OPMLDocumentPicker { result in
+                do {
+                    let url = try result.get()
+                    let data = try Data(contentsOf: url)
+                    let summary = try store.importOPML(data: data)
+                    importMessage = "Importerade: \(summary.imported)\nRedan fanns: \(summary.duplicates)\nKunde inte läsas: \(summary.invalid)"
+                    if summary.imported > 0 {
+                        Task { await store.refresh() }
+                    }
+                } catch {
+                    importMessage = "Importen misslyckades: \(error.localizedDescription)"
                 }
-            } catch {
-                importMessage = "Importen misslyckades: \(error.localizedDescription)"
+                showImportResult = true
             }
-            showImportResult = true
         }
         .alert("OPML-import", isPresented: $showImportResult) {
             Button("OK", role: .cancel) { }
         } message: {
             Text(importMessage)
         }
+    }
+}
+
+private struct OPMLDocumentPicker: UIViewControllerRepresentable {
+    let onPick: (Result<URL, Error>) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data, .xml], asCopy: true)
+        picker.allowsMultipleSelection = false
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let onPick: (Result<URL, Error>) -> Void
+        init(onPick: @escaping (Result<URL, Error>) -> Void) { self.onPick = onPick }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            guard let url = urls.first else {
+                onPick(.failure(NSError(domain: "Newsi.OPMLImport", code: 2, userInfo: [NSLocalizedDescriptionKey: "Ingen fil valdes."])))
+                return
+            }
+            onPick(.success(url))
+        }
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {}
     }
 }
 
