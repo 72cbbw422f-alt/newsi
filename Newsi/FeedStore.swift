@@ -24,6 +24,19 @@ struct NewsArticle: Identifiable, Codable, Hashable {
             return try? NSAttributedString(data: data, options: options, documentAttributes: nil)
         }
 
+        func preserveBlockSpacing(_ html: String) -> String {
+            html.replacingOccurrences(
+                of: "(?i)</(p|div|section|article|li|h[1-6])\\s*>",
+                with: "\\n\\n",
+                options: .regularExpression
+            )
+            .replacingOccurrences(
+                of: "(?i)<br\\s*/?>",
+                with: "\\n",
+                options: .regularExpression
+            )
+        }
+
         // Some feeds publish HTML as escaped text (&lt;p&gt;...); decode that
         // outer layer first, then parse the resulting markup as actual HTML.
         let firstPass = parseHTML("<html><body>\(summary)</body></html>")
