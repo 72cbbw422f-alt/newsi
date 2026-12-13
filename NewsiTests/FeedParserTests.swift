@@ -297,6 +297,45 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
+    func testFirstSeenAtIsSetOnceAndPreservedAcrossRefreshAndRelaunch() {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiFirstSeenTests-\\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiFirstSeenTests.\\(identifier)")!
+        let store = FeedStore(storageDirectory: directory, defaults: defaults)
+        let publishedAt = Date(timeIntervalSince1970: 1_600_000_000)
+        let article = NewsArticle(
+            id: "first-seen-feed|story-1",
+            title: "First discovery",
+            summary: "Summary",
+            link: URL(string: "https://example.com/first-discovery")!,
+            source: "Example",
+            publishedAt: publishedAt,
+            imageURL: nil
+        )
+
+        XCTAssertTrue(store.merge([article]))
+        let firstSeen = store.articles.first?.firstSeenAt
+        XCTAssertNotNil(firstSeen)
+        XCTAssertGreaterThan(firstSeen ?? .distantPast, publishedAt)
+
+        let refreshed = NewsArticle(
+            id: article.id,
+            title: "Updated headline",
+            summary: article.summary,
+            link: article.link,
+            source: article.source,
+            publishedAt: publishedAt,
+            imageURL: nil
+        )
+        XCTAssertTrue(store.merge([refreshed]))
+        XCTAssertEqual(store.articles.first?.firstSeenAt, firstSeen)
+
+        let relaunched = FeedStore(storageDirectory: directory, defaults: defaults)
+        XCTAssertEqual(relaunched.articles.first?.firstSeenAt, firstSeen)
+    }
+
+    @MainActor
     func testSearchIgnoresCaseDiacriticsAndSurroundingWhitespace() {
         let store = makeIsolatedStore()
         let article = NewsArticle(
