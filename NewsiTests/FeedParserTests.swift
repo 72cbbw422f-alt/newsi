@@ -663,8 +663,12 @@ final class FeedParserTests: XCTestCase {
     }
 
     @MainActor
-    func testMergePreservesSourceFeedIdentityAcrossRefresh() {
-        let store = makeIsolatedStore()
+    func testMergePreservesSourceFeedIdentityAcrossRefreshAndRelaunch() {
+        let identifier = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NewsiSourceIdentityReload-\\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiSourceIdentityReload.\\(identifier)")!
+        let store = FeedStore(storageDirectory: directory, defaults: defaults)
         let feedID = UUID()
         let original = NewsArticle(
             id: "https://example.com/feed.xml|story-identity",
@@ -693,12 +697,9 @@ final class FeedParserTests: XCTestCase {
         XCTAssertEqual(store.articles.first?.sourceFeedID, feedID)
         XCTAssertEqual(store.articles.first?.title, "Updated headline")
 
-        let relaunchedStore = FeedStore(
-            storageDirectory: FileManager.default.temporaryDirectory
-                .appendingPathComponent("NewsiSourceIdentityReload-\\(UUID().uuidString)", isDirectory: true),
-            defaults: UserDefaults(suiteName: "NewsiSourceIdentityReload.\\(UUID().uuidString)")!
-        )
-        XCTAssertTrue(relaunchedStore.articles.isEmpty)
+        let relaunchedStore = FeedStore(storageDirectory: directory, defaults: defaults)
+        XCTAssertEqual(relaunchedStore.articles.first?.sourceFeedID, feedID)
+        XCTAssertEqual(relaunchedStore.articles.first?.title, "Updated headline")
     }
 
     @MainActor
