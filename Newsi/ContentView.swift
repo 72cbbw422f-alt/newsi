@@ -13,6 +13,8 @@ struct ContentView: View {
     @State private var selectedCategory: String?
     @State private var selectedFeedID: UUID?
     @State private var scrollToTopAction: (() -> Void)?
+    @State private var scrollToTimelineAction: (() -> Void)?
+    @State private var scrollToTodayAction: (() -> Void)?
     @State private var timelinePositionID: String? = UserDefaults.standard.string(forKey: "newsi.timeline.position.v1")
 
     private var newerArticleCount: Int {
@@ -95,56 +97,71 @@ struct ContentView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Button {
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) { sidebarOpen = true }
-            } label: {
-                HStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Button {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) { sidebarOpen = true }
+                } label: {
                     Image(systemName: "sidebar.left")
                         .font(.system(size: 17, weight: .semibold))
-                    Rectangle().fill(Color.primary.opacity(0.12)).frame(width: 1, height: 26)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(selectedFeedID.flatMap { id in store.feeds.first(where: { $0.id == id })?.title } ?? selectedCategory ?? (selection == "För dig" ? "Home" : selection))
-                            .font(.system(size: 15, weight: .semibold))
-                        Text("Alla flöden")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.secondary)
+                        .frame(width: 34, height: 38)
+                }
+                .accessibilityLabel("Öppna sidomenyn")
+
+                Rectangle().fill(Color.primary.opacity(0.12)).frame(width: 1, height: 24)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(selectedFeedID.flatMap { id in store.feeds.first(where: { $0.id == id })?.title } ?? selectedCategory ?? (selection == "För dig" ? "Home" : selection))
+                        .font(.system(size: 14, weight: .semibold))
+                        .lineLimit(1)
+                    Text("Tidslinje")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Menu {
+                    Button {
+                        scrollToTimelineAction?()
+                    } label: {
+                        Label("Sparad position", systemImage: "bookmark")
                     }
-                    Text(newerArticleCount > 999 ? "999+" : "\(newerArticleCount)")
-                        .font(.system(size: 12, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(newerArticleCount > 0 ? Color(red: 0.20, green: 0.38, blue: 0.57) : .secondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(Color.black.opacity(0.06), in: Capsule())
-                    Rectangle().fill(Color.primary.opacity(0.12)).frame(width: 1, height: 24)
+                    Button {
+                        scrollToTodayAction?()
+                    } label: {
+                        Label("Idag", systemImage: "calendar")
+                    }
                     Button {
                         scrollToTopAction?()
                     } label: {
-                        Image(systemName: "arrow.up.to.line")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.secondary)
+                        Label("Toppen – senaste nytt", systemImage: "arrow.up.to.line")
                     }
-                    .accessibilityLabel("Till toppen, senaste artikeln")
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(newerArticleCount > 999 ? "999+" : "\(newerArticleCount)")
+                            .font(.system(size: 12, weight: .semibold))
+                            .monospacedDigit()
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 9, weight: .bold))
+                    }
+                    .foregroundStyle(newerArticleCount > 0 ? Color(red: 0.20, green: 0.38, blue: 0.57) : .secondary)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 7)
+                    .background(Color.black.opacity(0.06), in: Capsule())
                 }
-                .foregroundStyle(Color(red: 0.16, green: 0.31, blue: 0.49))
-                .padding(.horizontal, 13)
-                .frame(height: 44)
-                .background(.white, in: Capsule())
-                .overlay(Capsule().stroke(Color.primary.opacity(0.12), lineWidth: 1))
+                .accessibilityLabel("\(newerArticleCount) nya artiklar. Tidslinjeval")
             }
-            .accessibilityLabel("Öppna flöden och kategorier. \(newerArticleCount) nya artiklar ovanför din position")
-            VStack(alignment: .leading, spacing: 2) {
-                Image("NewsiLogo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 126, height: 48, alignment: .leading)
-                Text(selectedFeedID.flatMap { id in store.feeds.first(where: { $0.id == id })?.title } ?? selectedCategory ?? selection)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, 3)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Newsi, \(selectedCategory ?? selection)")
+            .foregroundStyle(Color(red: 0.16, green: 0.31, blue: 0.49))
+            .padding(.horizontal, 9)
+            .frame(height: 46)
+            .background(.white, in: Capsule())
+            .overlay(Capsule().stroke(Color.primary.opacity(0.10), lineWidth: 1))
+
+            Image("NewsiLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 104, height: 42)
+                .accessibilityLabel("Newsi")
+
             Button {
                 Task { await store.refresh() }
             } label: {
@@ -154,16 +171,16 @@ struct ContentView: View {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.secondary)
-                        .padding(10)
+                        .frame(width: 40, height: 40)
                         .background(.white, in: Circle())
                 }
             }
             .disabled(store.isRefreshing)
             .accessibilityLabel("Uppdatera nyheter")
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 14)
-        .padding(.bottom, 14)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 12)
         .background(Color(red: 0.97, green: 0.97, blue: 0.95))
     }
 
@@ -330,6 +347,18 @@ struct ContentView: View {
             scrollToTopAction = {
                 withAnimation(.easeInOut(duration: 0.35)) {
                     proxy.scrollTo("newsi-list-top", anchor: .top)
+                }
+            }
+            scrollToTimelineAction = {
+                guard let timelinePositionID else { return }
+                withAnimation(.easeInOut(duration: 0.35)) {
+                    proxy.scrollTo(timelinePositionID, anchor: .top)
+                }
+            }
+            scrollToTodayAction = {
+                guard let todayArticle = articles.first(where: { Calendar.current.isDateInToday($0.publishedAt) }) else { return }
+                withAnimation(.easeInOut(duration: 0.35)) {
+                    proxy.scrollTo(todayArticle.id, anchor: .top)
                 }
             }
         }
