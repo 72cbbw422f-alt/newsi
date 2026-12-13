@@ -18,6 +18,16 @@ struct ContentView: View {
     @State private var timelinePositionID: String?
     @State private var activeTimelineScopeKey = "newsi.timeline.position.section.För dig"
 
+    private var activeFeedSubtitle: String {
+        if let selectedFeedID, let feed = store.feeds.first(where: { $0.id == selectedFeedID }) {
+            return feed.url.host ?? feed.url.absoluteString
+        }
+        if let selectedCategory {
+            return "\(store.feeds.filter { $0.category == selectedCategory }.count) källor"
+        }
+        return "Alla dina nyhetskällor"
+    }
+
     private var timelineScopeKey: String {
         if let selectedFeedID { return "newsi.timeline.position.feed.\(selectedFeedID.uuidString)" }
         if let selectedCategory { return "newsi.timeline.position.category.\(selectedCategory)" }
@@ -120,9 +130,10 @@ struct ContentView: View {
                     Text(selectedFeedID.flatMap { id in store.feeds.first(where: { $0.id == id })?.title } ?? selectedCategory ?? (selection == "För dig" ? "Home" : selection))
                         .font(.system(size: 14, weight: .semibold))
                         .lineLimit(1)
-                    Text("Tidslinje")
+                    Text(activeFeedSubtitle)
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -192,9 +203,7 @@ struct ContentView: View {
     }
 
     private var categorySidebar: some View {
-        let categories = Array(Set(store.feeds.map(\.category))).sorted {
-            $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
-        }
+        let categories = store.categories
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Image("NewsiLogo")
