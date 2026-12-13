@@ -18,6 +18,7 @@ struct ContentView: View {
     @State private var timelinePositionID: String?
     @State private var lastValidTimelinePositionID: String?
     @State private var previousAppVisitAt: Date?
+    @State private var didRecordAppVisit = false
     @State private var activeTimelineScopeKey = "newsi.timeline.position.section.För dig"
 
     private let appVisitTimestampKey = "newsi.lastAppVisitAt.v1"
@@ -54,7 +55,7 @@ struct ContentView: View {
             // The badge represents stories published since the previous visit,
             // not stories first downloaded by this installation. This also
             // correctly counts older articles that were already cached.
-            if index >= currentPosition && article.publishedAt > previousAppVisitAt {
+            if index >= currentPosition && (article.firstSeenAt ?? article.publishedAt) > previousAppVisitAt {
                 count += 1
             }
         }
@@ -111,16 +112,13 @@ struct ContentView: View {
         }
         }
         .onAppear {
-            // Compare against the timestamp from the previous app launch.
-            // Persist this session's start immediately; do not overwrite it
-            // when the app enters the background, or newly discovered items
-            // from this session would be lost from the next visit's count.
+            // The root view can re-appear during navigation. Record one visit
+            // boundary per app session only, otherwise returning from an
+            // article would reset the "new since last visit" baseline.
+            guard !didRecordAppVisit else { return }
+            didRecordAppVisit = true
             let now = Date()
-            if let previousVisit = UserDefaults.standard.object(forKey: appVisitTimestampKey) as? Date {
-                previousAppVisitAt = previousVisit
-            } else {
-                previousAppVisitAt = now
-            }
+            previousAppVisitAt = UserDefaults.standard.object(forKey: appVisitTimestampKey) as? Date ?? now
             UserDefaults.standard.set(now, forKey: appVisitTimestampKey)
         }
         .task {
