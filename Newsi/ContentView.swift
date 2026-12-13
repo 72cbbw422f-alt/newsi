@@ -17,7 +17,10 @@ struct ContentView: View {
     @State private var scrollToTodayAction: (() -> Void)?
     @State private var timelinePositionID: String?
     @State private var lastValidTimelinePositionID: String?
+    @State private var previousAppVisitAt: Date?
     @State private var activeTimelineScopeKey = "newsi.timeline.position.section.För dig"
+
+    private let appVisitTimestampKey = "newsi.lastAppVisitAt.v1"
 
     private var activeFeedSubtitle: String {
         if let selectedFeedID, let feed = store.feeds.first(where: { $0.id == selectedFeedID }) {
@@ -36,15 +39,22 @@ struct ContentView: View {
     }
 
     private var newerArticleCount: Int {
+        guard let previousAppVisitAt else { return 0 }
         let articles = visibleArticles
         guard !articles.isEmpty else { return 0 }
-        // Never use a stale fallback ID for the visible counter: if SwiftUI has
-        // not reported a visible article yet, the list is at its first item.
-        guard let currentID = timelinePositionID,
-              let position = articles.firstIndex(where: { $0.id == currentID }) else {
-            return articles.count
+
+        // Count only articles published since the previous app session.
+        // As the reader scrolls down, articles above the current position
+        // leave the counter instead of counting the entire cached feed.
+        let currentPosition = timelinePositionID
+            .flatMap { id in articles.firstIndex(where: { $0.id == id }) } ?? 0
+
+        return articles.enumerated().reduce(into: 0) { count, entry in
+            let (index, article) = entry
+            if index >= currentPosition && article.publishedAt > previousAppVisitAt {
+                count += 1
+            }
         }
-        return max(0, articles.count - position)
     }
 
     private let tabs = ["För dig", "Upptäck", "Sparat", "Källor"]
@@ -96,6 +106,24 @@ struct ContentView: View {
                 .transition(.move(edge: .leading))
                 .zIndex(1)
         }
+        }
+        .onAppear {
+            if let previousVisit = UserDefaults.standard.object(forKey: appVisitTimestampKey) as? Date {
+                previousAppVisitAt = previousVisit
+            } else {
+                // A first launch has no earlier session to compare against.
+                let now = Date()
+                previousAppVisitAt = now
+                UserDefaults.standard.set(now, forKey: appVisitTimestampKey)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                UserDefaults.standard.set(Date(), forKey: appVisitTimestampKey)
+            } else if phase == .active,
+                      let previousVisit = UserDefaults.standard.object(forKey: appVisitTimestampKey) as? Date {
+                previousAppVisitAt = previousVisit
+            }
         }
         .task {
             // Keep the XCTest host isolated from live RSS/network activity.
@@ -654,11 +682,13 @@ private struct ArticleReaderView: View {
         }
         .background(Color(red: 0.97, green: 0.97, blue: 0.95))
         .simultaneousGesture(
-            DragGesture(minimumDistance: 24, coordinateSpace: .local)
+            DragGesture(minimumDistance: 20, coordinateSpace: .local)
                 .onEnded { value in
-                    guard value.startLocation.x < 32,
-                          value.translation.width > 85,
-                          abs(value.translation.height) < 70 else { return }
+                    // Start the back gesture within the left 120 pt of the
+                    // reader, not only on the physical screen edge.
+                    guard value.startLocation.x < 120,
+                          value.translation.width > 70,
+                          abs(value.translation.height) < 60 else { return }
                     dismiss()
                 }
         )
