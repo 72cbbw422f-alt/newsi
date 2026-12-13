@@ -7,6 +7,7 @@ struct NewsArticle: Identifiable, Codable, Hashable {
     let summary: String
     let link: URL
     let source: String
+    var sourceFeedID: UUID? = nil
     let publishedAt: Date
     let imageURL: URL?
     var isRead: Bool = false
@@ -207,7 +208,7 @@ final class FeedStore: ObservableObject {
             guard let http = response as? HTTPURLResponse,
                   (200..<300).contains(http.statusCode),
                   !data.isEmpty else { return nil }
-            return RSSParser.parse(data: data, source: feed.title, feedURL: feed.url)
+            return RSSParser.parse(data: data, source: feed.title, feedURL: feed.url, sourceFeedID: feed.id)
         } catch {
             return nil
         }
@@ -420,6 +421,7 @@ final class FeedStore: ObservableObject {
                     summary: item.summary,
                     link: old.link,
                     source: old.source,
+                    sourceFeedID: old.sourceFeedID,
                     publishedAt: item.publishedAt,
                     imageURL: item.imageURL ?? old.imageURL,
                     isRead: old.isRead,
@@ -443,6 +445,7 @@ final class FeedStore: ObservableObject {
                     id: isSyndicatedMatch ? old.id : item.id,
                     title: item.title, summary: item.summary,
                     link: item.link, source: isSyndicatedMatch ? old.source : item.source,
+                    sourceFeedID: isSyndicatedMatch ? old.sourceFeedID : item.sourceFeedID,
                     publishedAt: item.publishedAt, imageURL: item.imageURL ?? old.imageURL,
                     isRead: old.isRead, isSaved: old.isSaved
                 )
@@ -487,7 +490,8 @@ final class FeedStore: ObservableObject {
     private static func article(_ retained: NewsArticle, using duplicate: NewsArticle) -> NewsArticle {
         NewsArticle(
             id: retained.id, title: retained.title, summary: retained.summary,
-            link: retained.link, source: retained.source, publishedAt: retained.publishedAt,
+            link: retained.link, source: retained.source,
+            sourceFeedID: retained.sourceFeedID ?? duplicate.sourceFeedID, publishedAt: retained.publishedAt,
             imageURL: retained.imageURL ?? duplicate.imageURL,
             isRead: retained.isRead, isSaved: retained.isSaved
         )
@@ -600,12 +604,14 @@ final class RSSParser: NSObject, XMLParserDelegate {
     private var linkAttributeDepths: Set<Int> = []
     private var source = ""
     private var feedURL: URL?
+    private var sourceFeedID: UUID?
     private var rootElement = ""
 
-    static func parse(data: Data, source: String, feedURL: URL) -> [NewsArticle]? {
+    static func parse(data: Data, source: String, feedURL: URL, sourceFeedID: UUID? = nil) -> [NewsArticle]? {
         let delegate = RSSParser()
         delegate.source = source
         delegate.feedURL = feedURL
+        delegate.sourceFeedID = sourceFeedID
         let parser = XMLParser(data: data)
         parser.delegate = delegate
         parser.shouldResolveExternalEntities = false
@@ -701,7 +707,7 @@ final class RSSParser: NSObject, XMLParserDelegate {
 
                 items.append(NewsArticle(
                     id: scopedID, title: title, summary: summary, link: link,
-                    source: source, publishedAt: date, imageURL: image
+                    source: source, sourceFeedID: sourceFeedID, publishedAt: date, imageURL: image
                 ))
             }
 
