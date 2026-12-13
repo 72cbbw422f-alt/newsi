@@ -300,8 +300,8 @@ final class FeedParserTests: XCTestCase {
     func testFirstSeenAtIsSetOnceAndPreservedAcrossRefreshAndRelaunch() {
         let identifier = UUID().uuidString
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsiFirstSeenTests-\\(identifier)", isDirectory: true)
-        let defaults = UserDefaults(suiteName: "NewsiFirstSeenTests.\\(identifier)")!
+            .appendingPathComponent("NewsiFirstSeenTests-\(identifier)", isDirectory: true)
+        let defaults = UserDefaults(suiteName: "NewsiFirstSeenTests.\(identifier)")!
         let store = FeedStore(storageDirectory: directory, defaults: defaults)
         let publishedAt = Date(timeIntervalSince1970: 1_600_000_000)
         let article = NewsArticle(
