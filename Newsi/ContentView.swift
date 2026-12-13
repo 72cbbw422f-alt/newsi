@@ -558,6 +558,7 @@ private struct ArticleCard: View {
 
 private struct ArticleReaderView: View {
     @EnvironmentObject private var store: FeedStore
+    @Environment(\\.dismiss) private var dismiss
     @State private var showOriginalArticle = false
     let article: NewsArticle
 
@@ -588,10 +589,10 @@ private struct ArticleReaderView: View {
                     }
                 }
                 if !currentArticle.plainSummary.isEmpty {
-                    Text(currentArticle.plainSummary)
+                    Text(currentArticle.attributedSummary)
                         .font(.system(size: 19, weight: .regular, design: .serif))
-                        .lineSpacing(11)
-                        .tracking(0.15)
+                        .lineSpacing(8)
+                        .tracking(0.1)
                         .foregroundStyle(Color.primary.opacity(0.88))
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
@@ -626,6 +627,15 @@ private struct ArticleReaderView: View {
             .frame(maxWidth: .infinity)
         }
         .background(Color(red: 0.97, green: 0.97, blue: 0.95))
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24, coordinateSpace: .local)
+                .onEnded { value in
+                    guard value.startLocation.x < 32,
+                          value.translation.width > 85,
+                          abs(value.translation.height) < 70 else { return }
+                    dismiss()
+                }
+        )
         .navigationTitle("Artikel")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
