@@ -286,24 +286,30 @@ final class FeedStore: ObservableObject {
 
     func addFeed(title: String, urlString: String, category: String) {
         let cleaned = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: cleaned),
               ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
               url.host != nil,
               !hasFeed(url: url) else { return }
-        feeds.append(NewsFeed(title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? (url.host ?? "Nyhetskälla") : title.trimmingCharacters(in: .whitespacesAndNewlines), url: url, category: category))
+
+        let resolvedCategory = cleanedCategory.isEmpty ? "Okategoriserade" : cleanedCategory
+        if !categories.contains(where: { $0.localizedCaseInsensitiveCompare(resolvedCategory) == .orderedSame }) {
+            createCategory(resolvedCategory)
+        }
+        let canonicalCategory = categories.first {
+            $0.localizedCaseInsensitiveCompare(resolvedCategory) == .orderedSame
+        } ?? resolvedCategory
+
+        feeds.append(NewsFeed(
+            title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? (url.host ?? "Nyhetskälla")
+                : title.trimmingCharacters(in: .whitespacesAndNewlines),
+            url: url,
+            category: canonicalCategory
+        ))
         saveFeeds()
         saveCategories()
-    }
-
-    func importOPML(data: Data) throws -> OPMLImportResult {
-        let parsed = try OPMLParser.parse(data: data)
-        var knownURLs = Set(feeds.map { Self.normalizedFeedURL($0.url) })
-        var imported = 0
-        var duplicates = 0
-        var invalid = parsed.invalid
-
-        for item in parsed.feeds {
-            guard let url = URL(string: item.url),
+    }t url = URL(string: item.url),
                   let scheme = url.scheme?.lowercased(),
                   ["http", "https"].contains(scheme),
                   url.host != nil else {
