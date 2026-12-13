@@ -13,22 +13,36 @@ struct NewsArticle: Identifiable, Codable, Hashable {
     var isRead: Bool = false
     var isSaved: Bool = false
 
+    var attributedSummary: AttributedString {
+        let options: [NSAttributedString.DocumentReadingOptionKey: Any] = [
+            .documentType: NSAttributedString.DocumentType.html,
+            .characterEncoding: String.Encoding.utf8.rawValue
+        ]
+
+        func parseHTML(_ html: String) -> NSAttributedString? {
+            guard let data = html.data(using: .utf8) else { return nil }
+            return try? NSAttributedString(data: data, options: options, documentAttributes: nil)
+        }
+
+        // Some feeds publish HTML as escaped text (&lt;p&gt;...); decode that
+        // outer layer first, then parse the resulting markup as actual HTML.
+        let firstPass = parseHTML("<html><body>\(summary)</body></html>")
+        let decoded = firstPass?.string ?? summary
+        let parsed = decoded.contains("<") ? parseHTML("<html><body>\(decoded)</body></html>") : firstPass
+        let source = parsed ?? firstPass
+        if let source {
+            var value = AttributedString(source)
+            value = value.replacingOccurrences(of: "\\u{00a0}", with: " ")
+            return value
+        }
+        return AttributedString(summary)
+    }
+
     var plainSummary: String {
-        summary
-            .replacingOccurrences(of: "(?is)<(script|style)[^>]*>.*?</\\1>", with: " ", options: .regularExpression)
-            .replacingOccurrences(of: "(?i)<br\\s*/?>", with: "\n", options: .regularExpression)
-            .replacingOccurrences(of: "(?i)</p>|</div>", with: "\n\n", options: .regularExpression)
-            .replacingOccurrences(of: "(?i)</li>", with: "\n", options: .regularExpression)
-            .replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
-            .replacingOccurrences(of: "&nbsp;", with: " ")
-            .replacingOccurrences(of: "&#39;", with: "'")
-            .replacingOccurrences(of: "&quot;", with: "\"")
-            .replacingOccurrences(of: "&amp;", with: "&")
-            .replacingOccurrences(of: "&lt;", with: "<")
-            .replacingOccurrences(of: "&gt;", with: ">")
-             .replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
-            .replacingOccurrences(of: "\\n[ \\t]+", with: "\n", options: .regularExpression)
-            .replacingOccurrences(of: "\\n{3,}", with: "\n\n", options: .regularExpression)
+        String(attributedSummary.characters)
+            .replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "\\n[ \\t]+", with: "\\n", options: .regularExpression)
+            .replacingOccurrences(of: "\\n{3,}", with: "\\n\\n", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
