@@ -272,7 +272,7 @@ final class FeedStore: ObservableObject {
     private let categoriesKey = "newsi.categories.v1"
 
     private func saveCategories() {
-        let names = Array(Set(storedCategories + feeds.map(\\.category))).sorted {
+        let names = Array(Set(storedCategories + feeds.map { $0.category })).sorted {
             $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
         }
         defaults.set(try? JSONEncoder().encode(names), forKey: categoriesKey)
