@@ -52,18 +52,19 @@ struct NewsArticle: Identifiable, Codable, Hashable {
     }
 
     var plainSummary: String {
-        // Extract block boundaries before stripping markup. HTML importers often
-        // collapse adjacent paragraph elements into one continuous text run.
-        let separator = "\u{E000}"
+        // Use distinct markers so HTML block boundaries survive tag removal and
+        // entity decoding without depending on the HTML importer to retain newlines.
+        let paragraphMarker = "\u{E000}"
+        let lineBreakMarker = "\u{E001}"
         let withBoundaries = summary
             .replacingOccurrences(
-                of: "(?i)</(p|div|section|article|li|h[1-6])\s*>",
-                with: separator + separator,
+                of: "(?i)</(p|div|section|article|li|h[1-6])\\s*>",
+                with: paragraphMarker,
                 options: .regularExpression
             )
             .replacingOccurrences(
-                of: "(?i)<br\s*/?>",
-                with: separator,
+                of: "(?i)<br\\s*/?>",
+                with: lineBreakMarker,
                 options: .regularExpression
             )
         let withoutTags = withBoundaries.replacingOccurrences(
@@ -71,26 +72,29 @@ struct NewsArticle: Identifiable, Codable, Hashable {
             with: "",
             options: .regularExpression
         )
-        let decodedParts = withoutTags.components(separatedBy: separator).map { part -> String in
-            guard let data = ("<html><body>\(part)</body></html>").data(using: .utf8),
-                  let decoded = try? NSAttributedString(
-                    data: data,
-                    options: [
-                        .documentType: NSAttributedString.DocumentType.html,
-                        .characterEncoding: String.Encoding.utf8.rawValue
-                    ],
-                    documentAttributes: nil
-                  ) else { return part }
-            return decoded.string
+        let decoded: String
+        if let data = ("<html><body>\\(withoutTags)</body></html>").data(using: .utf8),
+           let value = try? NSAttributedString(
+             data: data,
+             options: [
+                 .documentType: NSAttributedString.DocumentType.html,
+                 .characterEncoding: String.Encoding.utf8.rawValue
+             ],
+             documentAttributes: nil
+           ) {
+            decoded = value.string
+        } else {
+            decoded = withoutTags
         }
-        return decodedParts.joined(separator: "\n")
-            .replacingOccurrences(of: "\u{00a0}", with: " ")
-            .replacingOccurrences(of: "[ \t]+", with: " ", options: .regularExpression)
-            .replacingOccurrences(of: "\n[ \t]+", with: "\n", options: .regularExpression)
-            .replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
+        return decoded
+            .replacingOccurrences(of: paragraphMarker, with: "\\n\\n")
+            .replacingOccurrences(of: lineBreakMarker, with: "\\n")
+            .replacingOccurrences(of: "\\u{00a0}", with: " ")
+            .replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "\\n[ \\t]+", with: "\\n", options: .regularExpression)
+            .replacingOccurrences(of: "\\n{3,}", with: "\\n\\n", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-}
+    }}
 
 struct OPMLImportResult {
     let imported: Int
