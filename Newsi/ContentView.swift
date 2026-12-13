@@ -65,10 +65,10 @@ struct ContentView: View {
         .overlay(alignment: .leading) {
             if !sidebarOpen {
                 Color.clear
-                    .frame(width: 14)
+                    .frame(width: 38)
                     .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 18).onEnded { value in
-                        if value.translation.width > 55 {
+                    .gesture(DragGesture(minimumDistance: 8).onEnded { value in
+                        if value.translation.width > 28 && abs(value.translation.height) < 70 {
                             withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) { sidebarOpen = true }
                         }
                     })
@@ -274,7 +274,7 @@ struct ContentView: View {
         let articles = visibleArticles
         return ScrollViewReader { proxy in
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 14) {
+            LazyVStack(alignment: .leading, spacing: 20) {
                 Color.clear.frame(height: 1).id("newsi-list-top")
                 HStack {
                     Text(selection == "Sparat" ? "Läs senare" : "Senaste nytt")
@@ -412,9 +412,9 @@ private struct ArticleCard: View {
     let article: NewsArticle
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 15) {
             NavigationLink(value: article) {
-                VStack(alignment: .leading, spacing: 11) {
+                VStack(alignment: .leading, spacing: 15) {
                     if let imageURL = article.imageURL {
                         CachedArticleImage(url: imageURL, height: 180, cornerRadius: 13)
                     }
@@ -437,12 +437,14 @@ private struct ArticleCard: View {
                         }
                     }
                     Text(article.title)
-                        .font(.system(size: 19, weight: .bold, design: .serif))
+                        .font(.system(size: 20, weight: .bold, design: .serif))
+                        .lineSpacing(3)
                         .foregroundStyle(Color.primary.opacity(0.9))
                         .fixedSize(horizontal: false, vertical: true)
                     if !article.plainSummary.isEmpty {
                         Text(article.plainSummary)
-                            .font(.system(size: 14))
+                            .font(.system(size: 15))
+                            .lineSpacing(4)
                             .foregroundStyle(.secondary)
                             .lineLimit(3)
                             .multilineTextAlignment(.leading)
@@ -512,7 +514,7 @@ private struct ArticleReaderView: View {
                 if !currentArticle.plainSummary.isEmpty {
                     Text(currentArticle.plainSummary)
                         .font(.system(size: 19, weight: .regular, design: .serif))
-                        .lineSpacing(9)
+                        .lineSpacing(11)
                         .tracking(0.15)
                         .foregroundStyle(Color.primary.opacity(0.88))
                         .fixedSize(horizontal: false, vertical: true)
