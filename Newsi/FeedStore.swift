@@ -60,6 +60,7 @@ final class FeedStore: ObservableObject {
     @Published var feeds: [NewsFeed] = []
     @Published var isRefreshing = false
     @Published var lastUpdated: Date?
+    @Published private(set) var categoryRevision = 0
 
     private let defaults: UserDefaults
     private let storageDirectory: URL
@@ -275,6 +276,7 @@ final class FeedStore: ObservableObject {
             $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
         }
         defaults.set(try? JSONEncoder().encode(names), forKey: categoriesKey)
+        categoryRevision &+= 1
     }
 
     func addFeed(title: String, urlString: String, category: String) {
