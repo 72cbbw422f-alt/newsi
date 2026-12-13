@@ -39,9 +39,11 @@ struct NewsArticle: Identifiable, Codable, Hashable {
 
         // Some feeds publish HTML as escaped text (&lt;p&gt;...); decode that
         // outer layer first, then parse the resulting markup as actual HTML.
-        let firstPass = parseHTML("<html><body>\(summary)</body></html>")
+        let spacedSummary = preserveBlockSpacing(summary)
+        let firstPass = parseHTML("<html><body>\(spacedSummary)</body></html>")
         let decoded = firstPass?.string ?? summary
-        let parsed = decoded.contains("<") ? parseHTML("<html><body>\(decoded)</body></html>") : firstPass
+        let spacedDecoded = preserveBlockSpacing(decoded)
+        let parsed = decoded.contains("<") ? parseHTML("<html><body>\(spacedDecoded)</body></html>") : firstPass
         let source = parsed ?? firstPass
         if let source {
             return AttributedString(source)
