@@ -17,6 +17,12 @@ struct ContentView: View {
     @State private var scrollToTodayAction: (() -> Void)?
     @State private var timelinePositionID: String? = UserDefaults.standard.string(forKey: "newsi.timeline.position.v1")
 
+    private var timelineScopeKey: String {
+        if let selectedFeedID { return "newsi.timeline.position.feed.\(selectedFeedID.uuidString)" }
+        if let selectedCategory { return "newsi.timeline.position.category.\(selectedCategory)" }
+        return "newsi.timeline.position.section.\(selection)"
+    }
+
     private var newerArticleCount: Int {
         guard let timelinePositionID,
               let position = visibleArticles.firstIndex(where: { $0.id == timelinePositionID }) else { return 0 }
@@ -329,18 +335,24 @@ struct ContentView: View {
          .refreshable { await store.refresh() }
         .scrollPosition(id: $timelinePositionID, anchor: .top)
          .onChange(of: timelinePositionID) { _, newValue in
-            if let newValue { UserDefaults.standard.set(newValue, forKey: "newsi.timeline.position.v1") }
+            if let newValue { UserDefaults.standard.set(newValue, forKey: timelineScopeKey) }
         }
-        .onChange(of: store.articles.count) { _, _ in
-            guard !store.articles.isEmpty else { return }
+        .onChange(of: timelineScopeKey) { _, key in
+            timelinePositionID = UserDefaults.standard.string(forKey: key)
+        }
+        .onChange(of: articles.count) { _, _ in
+            guard !articles.isEmpty else { return }
             if let current = timelinePositionID,
-               store.articles.contains(where: { $0.id == current }) { return }
-            timelinePositionID = store.articles.first?.id
+               articles.contains(where: { $0.id == current }) { return }
+            timelinePositionID = articles.first?.id
         }
         .onAppear {
-            if let current = timelinePositionID,
-               store.articles.contains(where: { $0.id == current }) { return }
-            timelinePositionID = store.articles.first?.id
+            let savedPosition = UserDefaults.standard.string(forKey: timelineScopeKey)
+            if let savedPosition, articles.contains(where: { $0.id == savedPosition }) {
+                timelinePositionID = savedPosition
+            } else {
+                timelinePositionID = articles.first?.id
+            }
         }
         .searchable(text: $searchText, prompt: "Sök artiklar")
         .onAppear {
