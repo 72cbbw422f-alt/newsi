@@ -109,14 +109,22 @@ struct ContentView: View {
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.secondary)
                     }
-                    if newerArticleCount > 0 {
-                        Text(newerArticleCount > 999 ? "999+" : "\(newerArticleCount)")
-                            .font(.system(size: 12, weight: .semibold))
+                    Text(newerArticleCount > 999 ? "999+" : "\(newerArticleCount)")
+                        .font(.system(size: 12, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(newerArticleCount > 0 ? Color(red: 0.20, green: 0.38, blue: 0.57) : .secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(Color.black.opacity(0.06), in: Capsule())
+                    Rectangle().fill(Color.primary.opacity(0.12)).frame(width: 1, height: 24)
+                    Button {
+                        scrollToTopAction?()
+                    } label: {
+                        Image(systemName: "arrow.up.to.line")
+                            .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(.secondary)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 5)
-                            .background(Color.black.opacity(0.06), in: Capsule())
                     }
+                    .accessibilityLabel("Till toppen, senaste artikeln")
                 }
                 .foregroundStyle(Color(red: 0.16, green: 0.31, blue: 0.49))
                 .padding(.horizontal, 13)
@@ -137,17 +145,6 @@ struct ContentView: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Newsi, \(selectedCategory ?? selection)")
-            Button {
-                scrollToTopAction?()
-            } label: {
-                Image(systemName: "arrow.up.to.line")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 40, height: 40)
-                    .background(.white, in: Circle())
-            }
-            .accessibilityLabel("Till toppen, senaste artikeln")
-            Spacer()
             Button {
                 Task { await store.refresh() }
             } label: {
@@ -318,8 +315,15 @@ struct ContentView: View {
             if let newValue { UserDefaults.standard.set(newValue, forKey: "newsi.timeline.position.v1") }
         }
         .onChange(of: store.articles.count) { _, _ in
-            guard timelinePositionID == nil, let first = store.articles.first else { return }
-            timelinePositionID = first.id
+            guard !store.articles.isEmpty else { return }
+            if let current = timelinePositionID,
+               store.articles.contains(where: { $0.id == current }) { return }
+            timelinePositionID = store.articles.first?.id
+        }
+        .onAppear {
+            if let current = timelinePositionID,
+               store.articles.contains(where: { $0.id == current }) { return }
+            timelinePositionID = store.articles.first?.id
         }
         .searchable(text: $searchText, prompt: "Sök artiklar")
         .onAppear {
@@ -704,6 +708,31 @@ private struct SourcesView: View {
         }
     }
 
+    private static func readOPMLData(from url: URL) throws -> Data {
+        let didStartAccess = url.startAccessingSecurityScopedResource()
+        defer {
+            if didStartAccess { url.stopAccessingSecurityScopedResource() }
+        }
+
+        var coordinationError: NSError?
+        var readError: Error?
+        var result: Data?
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        coordinator.coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
+            do {
+                result = try Data(contentsOf: coordinatedURL, options: [.mappedIfSafe])
+            } catch {
+                readError = error
+            }
+        }
+        if let coordinationError { throw coordinationError }
+        if let readError { throw readError }
+        guard let result else {
+            throw NSError(domain: "Newsi.OPMLImport", code: 4, userInfo: [NSLocalizedDescriptionKey: "iOS kunde inte lämna över filen till Newsi. Spara OPML-filen i Filer och försök igen."])
+        }
+        return result
+    }
+
     var body: some View {
         List {
             ForEach(feedCategories, id: \.self) { category in
@@ -746,7 +775,10 @@ private struct SourcesView: View {
             OPMLDocumentPicker { result in
                 do {
                     let url = try result.get()
-                    let data = try Data(contentsOf: url)
+                    let data = try Self.readOPMLData(from: url)
+                    guard !data.isEmpty else {
+                        throw NSError(domain: "Newsi.OPMLImport", code: 3, userInfo: [NSLocalizedDescriptionKey: "Filen är tom. Exportera OPML-filen igen och försök på nytt."])
+                    }
                     let summary = try store.importOPML(data: data)
                     importMessage = "Importerade: \(summary.imported)\nRedan fanns: \(summary.duplicates)\nKunde inte läsas: \(summary.invalid)"
                     if summary.imported > 0 {
