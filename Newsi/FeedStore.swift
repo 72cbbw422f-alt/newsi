@@ -263,7 +263,7 @@ final class FeedStore: ObservableObject {
         get {
             if let data = defaults.data(forKey: categoriesKey),
                let decoded = try? JSONDecoder().decode([String].self, from: data) { return decoded }
-            return Array(Set(feeds.map(\\.category)))
+            return Array(Set(feeds.map { $0.category }))
         }
         set { defaults.set(try? JSONEncoder().encode(newValue), forKey: categoriesKey) }
     }
