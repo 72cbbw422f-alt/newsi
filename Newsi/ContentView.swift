@@ -17,7 +17,7 @@ struct ContentView: View {
 
     private var newerArticleCount: Int {
         guard let timelinePositionID,
-              let position = store.articles.firstIndex(where: { $0.id == timelinePositionID }) else { return 0 }
+              let position = visibleArticles.firstIndex(where: { $0.id == timelinePositionID }) else { return 0 }
         return position
     }
 
@@ -314,8 +314,12 @@ struct ContentView: View {
         }
          .refreshable { await store.refresh() }
         .scrollPosition(id: $timelinePositionID, anchor: .top)
-        .onChange(of: timelinePositionID) { _, newValue in
+         .onChange(of: timelinePositionID) { _, newValue in
             if let newValue { UserDefaults.standard.set(newValue, forKey: "newsi.timeline.position.v1") }
+        }
+        .onChange(of: store.articles.count) { _, _ in
+            guard timelinePositionID == nil, let first = store.articles.first else { return }
+            timelinePositionID = first.id
         }
         .searchable(text: $searchText, prompt: "Sök artiklar")
         .onAppear {
