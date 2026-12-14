@@ -116,9 +116,9 @@ struct ContentView: View {
             // article would reset the "new since last visit" baseline.
             guard !didRecordAppVisit else { return }
             didRecordAppVisit = true
-            let now = Date()
-            previousAppVisitAt = UserDefaults.standard.object(forKey: appVisitTimestampKey) as? Date ?? now
-            UserDefaults.standard.set(now, forKey: appVisitTimestampKey)
+            // The visit boundary is the previous time the app left the foreground.
+            // Do not advance it on launch: startup refreshes must still count as new.
+            previousAppVisitAt = UserDefaults.standard.object(forKey: appVisitTimestampKey) as? Date ?? .distantPast
         }
         .task {
             // Keep the XCTest host isolated from live RSS/network activity.
@@ -126,10 +126,17 @@ struct ContentView: View {
             await store.refresh()
         }
         .onChange(of: scenePhase) { _, phase in
-            guard ProcessInfo.processInfo.environment["NEWSI_DISABLE_STARTUP_REFRESH"] != "1",
-                  phase == .active,
-                  !store.isRefreshing else { return }
-            Task { await store.refreshIfStale() }
+            switch phase {
+            case .background:
+                // Close this visit only when the user actually leaves the app.
+                UserDefaults.standard.set(Date(), forKey: appVisitTimestampKey)
+            case .active:
+                guard ProcessInfo.processInfo.environment["NEWSI_DISABLE_STARTUP_REFRESH"] != "1",
+                      !store.isRefreshing else { return }
+                Task { await store.refreshIfStale() }
+            default:
+                break
+            }
         }
     }
 
@@ -387,9 +394,16 @@ struct ContentView: View {
             guard !articles.isEmpty else { return }
             if let current = timelinePositionID,
                articles.contains(where: { $0.id == current }) { return }
-            let firstID = articles.first?.id
-            timelinePositionID = firstID
-            lastValidTimelinePositionID = firstID
+
+            // Feeds are loaded asynchronously. If the list first appeared empty,
+            // restore the saved article when data arrives instead of defaulting to top.
+            let savedPosition = UserDefaults.standard.string(forKey: timelineScopeKey)
+                ?? UserDefaults.standard.string(forKey: "newsi.timeline.position.v1")
+            let restoredID = savedPosition.flatMap { saved in
+                articles.contains(where: { $0.id == saved }) ? saved : nil
+            } ?? articles.first?.id
+            timelinePositionID = restoredID
+            lastValidTimelinePositionID = restoredID
         }
         .onAppear {
             activeTimelineScopeKey = timelineScopeKey
@@ -406,6 +420,12 @@ struct ContentView: View {
         .searchable(text: $searchText, prompt: "Sök artiklar")
         .onAppear {
             scrollToTopAction = {
+                let firstID = articles.first?.id
+                timelinePositionID = firstID
+                lastValidTimelinePositionID = firstID
+                if let firstID {
+                    UserDefaults.standard.set(firstID, forKey: activeTimelineScopeKey)
+                }
                 withAnimation(.easeInOut(duration: 0.35)) {
                     proxy.scrollTo("newsi-list-top", anchor: .top)
                 }
