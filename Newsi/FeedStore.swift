@@ -99,6 +99,36 @@ struct NewsArticle: Identifiable, Codable, Hashable {
     }
 }
 
+
+/// Computes the number of newly discovered articles still above the reader's
+/// current scroll anchor in a newest-first timeline.
+enum NewsiUnreadCounter {
+    static func count(
+        articles: [NewsArticle],
+        positionID: String?,
+        fallbackPositionID: String?,
+        since visitDate: Date?
+    ) -> Int {
+        guard let visitDate, !articles.isEmpty else { return 0 }
+
+        // SwiftUI can briefly publish a nil or stale scroll ID during layout
+        // changes. Keep the last valid visible anchor so the counter does not
+        // flash to zero while the list settles.
+        let positionIndex = positionID
+            .flatMap { id in articles.firstIndex(where: { $0.id == id }) }
+            ?? fallbackPositionID.flatMap { id in articles.firstIndex(where: { $0.id == id }) }
+            ?? 0
+
+        // Only firstSeenAt proves that Newsi discovered an article during this
+        // visit interval. publishedAt is not a safe fallback for old cache rows.
+        return articles.prefix(positionIndex).reduce(into: 0) { count, article in
+            if let firstSeenAt = article.firstSeenAt, firstSeenAt > visitDate {
+                count += 1
+            }
+        }
+    }
+}
+
 struct OPMLImportResult {
     let imported: Int
     let duplicates: Int
