@@ -1247,4 +1247,123 @@ final class FeedParserTests: XCTestCase {
         XCTAssertEqual(relaunched.feeds.first(where: { $0.url.host == "example.com" })?.category, "Teknik / Apple")
     }
 
+
+    func testUnreadCounterCountsOnlyArticlesDiscoveredSincePreviousVisit() {
+        let visitDate = Date(timeIntervalSince1970: 1_800_000_000)
+        let article = { (id: String, firstSeenAt: Date?) in
+            NewsArticle(
+                id: id,
+                title: id,
+                summary: "",
+                link: URL(string: "https://example.com/\(id)")!,
+                source: "Example",
+                publishedAt: visitDate.addingTimeInterval(86_400),
+                firstSeenAt: firstSeenAt,
+                imageURL: nil
+            )
+        }
+        let articles = [
+            article("new-1", visitDate.addingTimeInterval(1)),
+            article("new-2", visitDate.addingTimeInterval(2)),
+            article("old-cache-no-first-seen", nil),
+            article("old-discovery", visitDate.addingTimeInterval(-1))
+        ]
+
+        XCTAssertEqual(
+            NewsiUnreadCounter.count(
+                articles: articles,
+                positionID: "old-discovery",
+                fallbackPositionID: nil,
+                since: visitDate
+            ),
+            2
+        )
+    }
+
+    func testUnreadCounterDecreasesAsScrollAnchorMovesTowardNewestArticles() {
+        let visitDate = Date(timeIntervalSince1970: 1_800_000_000)
+        let articles = ["new-1", "new-2", "old-anchor"].enumerated().map { index, id in
+            NewsArticle(
+                id: id,
+                title: id,
+                summary: "",
+                link: URL(string: "https://example.com/\(id)")!,
+                source: "Example",
+                publishedAt: visitDate,
+                firstSeenAt: index < 2 ? visitDate.addingTimeInterval(Double(index + 1)) : visitDate.addingTimeInterval(-1),
+                imageURL: nil
+            )
+        }
+
+        XCTAssertEqual(
+            NewsiUnreadCounter.count(articles: articles, positionID: "old-anchor", fallbackPositionID: nil, since: visitDate),
+            2
+        )
+        XCTAssertEqual(
+            NewsiUnreadCounter.count(articles: articles, positionID: "new-2", fallbackPositionID: "old-anchor", since: visitDate),
+            1
+        )
+        XCTAssertEqual(
+            NewsiUnreadCounter.count(articles: articles, positionID: "new-1", fallbackPositionID: "old-anchor", since: visitDate),
+            0
+        )
+    }
+
+    func testUnreadCounterUsesLastValidAnchorWhenScrollPositionIsNilOrStale() {
+        let visitDate = Date(timeIntervalSince1970: 1_800_000_000)
+        let articles = [
+            NewsArticle(
+                id: "new-story",
+                title: "New story",
+                summary: "",
+                link: URL(string: "https://example.com/new-story")!,
+                source: "Example",
+                publishedAt: visitDate,
+                firstSeenAt: visitDate.addingTimeInterval(10),
+                imageURL: nil
+            ),
+            NewsArticle(
+                id: "saved-anchor",
+                title: "Saved anchor",
+                summary: "",
+                link: URL(string: "https://example.com/saved-anchor")!,
+                source: "Example",
+                publishedAt: visitDate,
+                firstSeenAt: visitDate.addingTimeInterval(-10),
+                imageURL: nil
+            )
+        ]
+
+        XCTAssertEqual(
+            NewsiUnreadCounter.count(articles: articles, positionID: nil, fallbackPositionID: "saved-anchor", since: visitDate),
+            1
+        )
+        XCTAssertEqual(
+            NewsiUnreadCounter.count(articles: articles, positionID: "removed-article", fallbackPositionID: "saved-anchor", since: visitDate),
+            1
+        )
+    }
+
+    func testUnreadCounterReturnsZeroWithoutVisitDateOrValidAnchor() {
+        let article = NewsArticle(
+            id: "story",
+            title: "Story",
+            summary: "",
+            link: URL(string: "https://example.com/story")!,
+            source: "Example",
+            publishedAt: Date(),
+            firstSeenAt: Date(),
+            imageURL: nil
+        )
+
+        XCTAssertEqual(
+            NewsiUnreadCounter.count(articles: [article], positionID: "story", fallbackPositionID: nil, since: nil),
+            0
+        )
+        XCTAssertEqual(
+            NewsiUnreadCounter.count(articles: [article], positionID: nil, fallbackPositionID: nil, since: Date.distantPast),
+            0
+        )
+    }
+
 }
