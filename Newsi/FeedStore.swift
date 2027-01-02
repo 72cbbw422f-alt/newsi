@@ -141,11 +141,12 @@ enum NewsiUnreadCounter {
 
         // SwiftUI can briefly publish a nil or stale scroll ID during layout
         // changes. Keep the last valid visible anchor so the counter does not
-        // flash to zero while the list settles.
-        let positionIndex = positionID
-            .flatMap { id in articles.firstIndex(where: { $0.id == id }) }
-            ?? fallbackPositionID.flatMap { id in articles.firstIndex(where: { $0.id == id }) }
-            ?? 0
+        // flash or jump while the list settles. Never assume index zero when
+        // neither anchor exists; that would show a false initial count.
+        guard let positionIndex = positionID
+            .flatMap({ id in articles.firstIndex(where: { $0.id == id }) })
+            ?? fallbackPositionID.flatMap({ id in articles.firstIndex(where: { $0.id == id }) })
+        else { return 0 }
 
         // The timeline is displayed newest-first. As the reader scrolls
         // downward, the anchor moves toward older articles and the remaining
