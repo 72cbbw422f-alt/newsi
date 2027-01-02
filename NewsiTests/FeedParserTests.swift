@@ -1296,7 +1296,7 @@ final class FeedParserTests: XCTestCase {
         XCTAssertEqual(
             NewsiUnreadCounter.count(
                 articles: articles,
-                positionID: "old-discovery",
+                positionID: "new-1",
                 fallbackPositionID: nil,
                 since: visitDate
             ),
@@ -1320,15 +1320,15 @@ final class FeedParserTests: XCTestCase {
         }
 
         XCTAssertEqual(
-            NewsiUnreadCounter.count(articles: articles, positionID: "old-anchor", fallbackPositionID: nil, since: visitDate),
+            NewsiUnreadCounter.count(articles: articles, positionID: "new-1", fallbackPositionID: nil, since: visitDate),
             2
         )
         XCTAssertEqual(
-            NewsiUnreadCounter.count(articles: articles, positionID: "new-2", fallbackPositionID: "old-anchor", since: visitDate),
+            NewsiUnreadCounter.count(articles: articles, positionID: "new-2", fallbackPositionID: "new-1", since: visitDate),
             1
         )
         XCTAssertEqual(
-            NewsiUnreadCounter.count(articles: articles, positionID: "new-1", fallbackPositionID: "old-anchor", since: visitDate),
+            NewsiUnreadCounter.count(articles: articles, positionID: "old-anchor", fallbackPositionID: "new-1", since: visitDate),
             0
         )
     }
@@ -1359,7 +1359,7 @@ final class FeedParserTests: XCTestCase {
         ]
 
         XCTAssertEqual(
-            NewsiUnreadCounter.count(articles: articles, positionID: nil, fallbackPositionID: "saved-anchor", since: visitDate),
+            NewsiUnreadCounter.count(articles: articles, positionID: nil, fallbackPositionID: "new-story", since: visitDate),
             1
         )
         XCTAssertEqual(
