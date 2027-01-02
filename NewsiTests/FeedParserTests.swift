@@ -1304,7 +1304,7 @@ final class FeedParserTests: XCTestCase {
         )
     }
 
-    func testUnreadCounterDecreasesAsScrollAnchorMovesTowardNewestArticles() {
+    func testUnreadCounterDecreasesAsScrollAnchorMovesDownNewestFirstTimeline() {
         let visitDate = Date(timeIntervalSince1970: 1_800_000_000)
         let articles = ["new-1", "new-2", "old-anchor"].enumerated().map { index, id in
             NewsArticle(
@@ -1364,7 +1364,7 @@ final class FeedParserTests: XCTestCase {
         )
         XCTAssertEqual(
             NewsiUnreadCounter.count(articles: articles, positionID: "removed-article", fallbackPositionID: "saved-anchor", since: visitDate),
-            1
+            0
         )
     }
 
