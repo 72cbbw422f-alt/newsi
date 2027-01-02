@@ -147,9 +147,12 @@ enum NewsiUnreadCounter {
             ?? fallbackPositionID.flatMap { id in articles.firstIndex(where: { $0.id == id }) }
             ?? 0
 
-        // Only firstSeenAt proves that Newsi discovered an article during this
-        // visit interval. publishedAt is not a safe fallback for old cache rows.
-        return articles.prefix(positionIndex).reduce(into: 0) { count, article in
+        // The timeline is displayed newest-first. As the reader scrolls
+        // downward, the anchor moves toward older articles and the remaining
+        // count must decrease just like Reeder's live counter. Include the
+        // current anchor; it leaves the count when the reader passes it.
+        // Only firstSeenAt proves discovery during this visit interval.
+        return articles.suffix(from: positionIndex).reduce(into: 0) { count, article in
             if let firstSeenAt = article.firstSeenAt, firstSeenAt > visitDate {
                 count += 1
             }
