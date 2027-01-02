@@ -4,6 +4,30 @@ import XCTest
 final class FeedParserTests: XCTestCase {
     private let feedURL = URL(string: "https://example.com/feed.xml")!
 
+    func testReaderRemovesExactDuplicateHeadlineFromFeedBody() {
+        let body = "Introductory paragraph.\n\nDIREKT\n\nDirektrapport om USA och Israels nya anfall mot Iran\n\nArticle body continues."
+        let result = NewsiReaderText.removingDuplicateHeadline(
+            from: body,
+            title: "Direktrapport om USA och Israels nya anfall mot Iran"
+        )
+
+        XCTAssertTrue(result.contains("Introductory paragraph."))
+        XCTAssertTrue(result.contains("DIREKT"))
+        XCTAssertTrue(result.contains("Article body continues."))
+        XCTAssertFalse(result.contains("Direktrapport om USA och Israels nya anfall mot Iran"))
+    }
+
+    func testReaderHeadlineDeduplicationIgnoresPunctuationAndCase() {
+        let result = NewsiReaderText.removingDuplicateHeadline(
+            from: "A short intro.\n\nHOW TO: Make it work!\n\nMore text.",
+            title: "How to Make it work"
+        )
+
+        XCTAssertFalse(result.localizedCaseInsensitiveContains("HOW TO: Make it work!"))
+        XCTAssertTrue(result.contains("A short intro."))
+        XCTAssertTrue(result.contains("More text."))
+    }
+
     func testAtomEnclosureIsNotUsedAsArticleLink() {
         let xml = """
         <?xml version="1.0" encoding="utf-8"?>
@@ -1245,6 +1269,125 @@ final class FeedParserTests: XCTestCase {
         let relaunched = FeedStore(storageDirectory: directory, defaults: defaults)
         XCTAssertTrue(relaunched.categories.contains("Teknik / Apple"))
         XCTAssertEqual(relaunched.feeds.first(where: { $0.url.host == "example.com" })?.category, "Teknik / Apple")
+    }
+
+
+    func testUnreadCounterCountsOnlyArticlesDiscoveredSincePreviousVisit() {
+        let visitDate = Date(timeIntervalSince1970: 1_800_000_000)
+        let article = { (id: String, firstSeenAt: Date?) in
+            NewsArticle(
+                id: id,
+                title: id,
+                summary: "",
+                link: URL(string: "https://example.com/\(id)")!,
+                source: "Example",
+                publishedAt: visitDate.addingTimeInterval(86_400),
+                firstSeenAt: firstSeenAt,
+                imageURL: nil
+            )
+        }
+        let articles = [
+            article("new-1", visitDate.addingTimeInterval(1)),
+            article("new-2", visitDate.addingTimeInterval(2)),
+            article("old-cache-no-first-seen", nil),
+            article("old-discovery", visitDate.addingTimeInterval(-1))
+        ]
+
+        XCTAssertEqual(
+            NewsiUnreadCounter.count(
+                articles: articles,
+                positionID: "new-1",
+                fallbackPositionID: nil,
+                since: visitDate
+            ),
+            2
+        )
+    }
+
+    func testUnreadCounterDecreasesAsScrollAnchorMovesDownNewestFirstTimeline() {
+        let visitDate = Date(timeIntervalSince1970: 1_800_000_000)
+        let articles = ["new-1", "new-2", "old-anchor"].enumerated().map { index, id in
+            NewsArticle(
+                id: id,
+                title: id,
+                summary: "",
+                link: URL(string: "https://example.com/\(id)")!,
+                source: "Example",
+                publishedAt: visitDate,
+                firstSeenAt: index < 2 ? visitDate.addingTimeInterval(Double(index + 1)) : visitDate.addingTimeInterval(-1),
+                imageURL: nil
+            )
+        }
+
+        XCTAssertEqual(
+            NewsiUnreadCounter.count(articles: articles, positionID: "new-1", fallbackPositionID: nil, since: visitDate),
+            2
+        )
+        XCTAssertEqual(
+            NewsiUnreadCounter.count(articles: articles, positionID: "new-2", fallbackPositionID: "new-1", since: visitDate),
+            1
+        )
+        XCTAssertEqual(
+            NewsiUnreadCounter.count(articles: articles, positionID: "old-anchor", fallbackPositionID: "new-1", since: visitDate),
+            0
+        )
+    }
+
+    func testUnreadCounterUsesLastValidAnchorWhenScrollPositionIsNilOrStale() {
+        let visitDate = Date(timeIntervalSince1970: 1_800_000_000)
+        let articles = [
+            NewsArticle(
+                id: "new-story",
+                title: "New story",
+                summary: "",
+                link: URL(string: "https://example.com/new-story")!,
+                source: "Example",
+                publishedAt: visitDate,
+                firstSeenAt: visitDate.addingTimeInterval(10),
+                imageURL: nil
+            ),
+            NewsArticle(
+                id: "saved-anchor",
+                title: "Saved anchor",
+                summary: "",
+                link: URL(string: "https://example.com/saved-anchor")!,
+                source: "Example",
+                publishedAt: visitDate,
+                firstSeenAt: visitDate.addingTimeInterval(-10),
+                imageURL: nil
+            )
+        ]
+
+        XCTAssertEqual(
+            NewsiUnreadCounter.count(articles: articles, positionID: nil, fallbackPositionID: "new-story", since: visitDate),
+            1
+        )
+        XCTAssertEqual(
+            NewsiUnreadCounter.count(articles: articles, positionID: "removed-article", fallbackPositionID: "saved-anchor", since: visitDate),
+            0
+        )
+    }
+
+    func testUnreadCounterReturnsZeroWithoutVisitDateOrValidAnchor() {
+        let article = NewsArticle(
+            id: "story",
+            title: "Story",
+            summary: "",
+            link: URL(string: "https://example.com/story")!,
+            source: "Example",
+            publishedAt: Date(),
+            firstSeenAt: Date(),
+            imageURL: nil
+        )
+
+        XCTAssertEqual(
+            NewsiUnreadCounter.count(articles: [article], positionID: "story", fallbackPositionID: nil, since: nil),
+            0
+        )
+        XCTAssertEqual(
+            NewsiUnreadCounter.count(articles: [article], positionID: nil, fallbackPositionID: nil, since: Date.distantPast),
+            0
+        )
     }
 
 }

@@ -53,6 +53,10 @@ struct NewsArticle: Identifiable, Codable, Hashable {
         return AttributedString(summary)
     }
 
+    var readerPlainSummary: String {
+        NewsiReaderText.removingDuplicateHeadline(from: plainSummary, title: title)
+    }
+
     var plainSummary: String {
         // Use distinct markers so HTML block boundaries survive tag removal and
         // entity decoding without depending on the HTML importer to retain newlines.
@@ -96,6 +100,64 @@ struct NewsArticle: Identifiable, Codable, Hashable {
             .replacingOccurrences(of: "\n[ \t]+", with: "\n", options: .regularExpression)
             .replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+
+/// Removes a feed's repeated headline from its body text while preserving
+/// the remaining paragraph order and spacing.
+enum NewsiReaderText {
+    static func removingDuplicateHeadline(from text: String, title: String) -> String {
+        func normalized(_ value: String) -> String {
+            value.lowercased()
+                .components(separatedBy: CharacterSet.alphanumerics.inverted)
+                .filter { !$0.isEmpty }
+                .joined(separator: " ")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        let headline = normalized(title)
+        guard !headline.isEmpty else { return text }
+
+        return text
+            .components(separatedBy: .newlines)
+            .filter { normalized($0) != headline }
+            .joined(separator: "\n")
+            .replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+/// Computes the number of newly discovered articles remaining from the
+/// current scroll anchor toward the end of a newest-first timeline.
+enum NewsiUnreadCounter {
+    static func count(
+        articles: [NewsArticle],
+        positionID: String?,
+        fallbackPositionID: String?,
+        since visitDate: Date?
+    ) -> Int {
+        guard let visitDate, !articles.isEmpty else { return 0 }
+
+        // SwiftUI can briefly publish a nil or stale scroll ID during layout
+        // changes. Keep the last valid visible anchor so the counter does not
+        // flash or jump while the list settles. Never assume index zero when
+        // neither anchor exists; that would show a false initial count.
+        guard let positionIndex = positionID
+            .flatMap({ id in articles.firstIndex(where: { $0.id == id }) })
+            ?? fallbackPositionID.flatMap({ id in articles.firstIndex(where: { $0.id == id }) })
+        else { return 0 }
+
+        // The timeline is displayed newest-first. As the reader scrolls
+        // downward, the anchor moves toward older articles and the remaining
+        // count must decrease just like Reeder's live counter. Include the
+        // current anchor; it leaves the count when the reader passes it.
+        // Only firstSeenAt proves discovery during this visit interval.
+        return articles.suffix(from: positionIndex).reduce(into: 0) { count, article in
+            if let firstSeenAt = article.firstSeenAt, firstSeenAt > visitDate {
+                count += 1
+            }
+        }
     }
 }
 
@@ -715,7 +777,6 @@ final class RSSParser: NSObject, XMLParserDelegate {
               ["rss", "feed", "rdf:rdf", "rdf"].contains(delegate.rootElement) else { return nil }
         return delegate.items
     }
-
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
         let name = (qName ?? elementName).lowercased()
         elementStack.append(name)

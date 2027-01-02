@@ -40,24 +40,12 @@ struct ContentView: View {
     }
 
     private var newerArticleCount: Int {
-        guard let previousAppVisitAt else { return 0 }
-        let articles = visibleArticles
-        guard !articles.isEmpty else { return 0 }
-
-        // Count newly discovered articles between the current position and
-        // the top of the feed. Moving upward past them reduces the count;
-        // reaching the top (or using the Top button) makes it zero.
-        let currentPosition = timelinePositionID
-            .flatMap { id in articles.firstIndex(where: { $0.id == id }) } ?? 0
-
-        return articles.enumerated().reduce(into: 0) { count, entry in
-            let (index, article) = entry
-            // New stories are above the last-visit anchor in newest-first order.
-            // They remain counted until the reader scrolls upward past them.
-            if index < currentPosition && (article.firstSeenAt ?? article.publishedAt) > previousAppVisitAt {
-                count += 1
-            }
-        }
+        NewsiUnreadCounter.count(
+            articles: visibleArticles,
+            positionID: timelinePositionID,
+            fallbackPositionID: lastValidTimelinePositionID,
+            since: previousAppVisitAt
+        )
     }
 
     private let tabs = ["För dig", "Upptäck", "Sparat", "Källor"]
@@ -507,9 +495,11 @@ private struct CachedArticleImage: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         }
+        // Reserve the complete image slot before the network request finishes.
+        // A fixed height prevents the card/reader content below it from jumping
+        // when the decoded image replaces the placeholder.
         .frame(maxWidth: .infinity)
-        .aspectRatio(16 / 9, contentMode: .fit)
-        .frame(maxHeight: height)
+        .frame(height: height)
         .clipped()
         .task(id: url) {
             await loadImage()
@@ -671,8 +661,8 @@ private struct ArticleReaderView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                if !currentArticle.plainSummary.isEmpty {
-                    Text(currentArticle.attributedSummary)
+                if !currentArticle.readerPlainSummary.isEmpty {
+                    Text(currentArticle.readerPlainSummary)
                         .font(.system(size: 19, weight: .regular, design: .serif))
                         .lineSpacing(8)
                         .tracking(0.1)
