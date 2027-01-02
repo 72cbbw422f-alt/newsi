@@ -495,9 +495,11 @@ private struct CachedArticleImage: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         }
+        // Reserve the complete image slot before the network request finishes.
+        // A fixed height prevents the card/reader content below it from jumping
+        // when the decoded image replaces the placeholder.
         .frame(maxWidth: .infinity)
-        .aspectRatio(16 / 9, contentMode: .fit)
-        .frame(maxHeight: height)
+        .frame(height: height)
         .clipped()
         .task(id: url) {
             await loadImage()
@@ -659,8 +661,8 @@ private struct ArticleReaderView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                if !currentArticle.plainSummary.isEmpty {
-                    Text(currentArticle.attributedSummary)
+                if !currentArticle.readerPlainSummary.isEmpty {
+                    Text(currentArticle.readerPlainSummary)
                         .font(.system(size: 19, weight: .regular, design: .serif))
                         .lineSpacing(8)
                         .tracking(0.1)
