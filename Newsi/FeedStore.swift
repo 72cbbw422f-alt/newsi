@@ -53,6 +53,10 @@ struct NewsArticle: Identifiable, Codable, Hashable {
         return AttributedString(summary)
     }
 
+    var readerPlainSummary: String {
+        NewsiReaderText.removingDuplicateHeadline(from: plainSummary, title: title)
+    }
+
     var plainSummary: String {
         // Use distinct markers so HTML block boundaries survive tag removal and
         // entity decoding without depending on the HTML importer to retain newlines.
@@ -99,6 +103,30 @@ struct NewsArticle: Identifiable, Codable, Hashable {
     }
 }
 
+
+/// Removes a feed's repeated headline from its body text while preserving
+/// the remaining paragraph order and spacing.
+enum NewsiReaderText {
+    static func removingDuplicateHeadline(from text: String, title: String) -> String {
+        func normalized(_ value: String) -> String {
+            value.lowercased()
+                .components(separatedBy: CharacterSet.alphanumerics.inverted)
+                .filter { !$0.isEmpty }
+                .joined(separator: " ")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        let headline = normalized(title)
+        guard !headline.isEmpty else { return text }
+
+        return text
+            .components(separatedBy: .newlines)
+            .filter { normalized($0) != headline }
+            .joined(separator: "\n")
+            .replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
 
 /// Computes the number of newly discovered articles still above the reader's
 /// current scroll anchor in a newest-first timeline.
