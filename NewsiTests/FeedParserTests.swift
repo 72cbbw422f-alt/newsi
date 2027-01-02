@@ -4,6 +4,30 @@ import XCTest
 final class FeedParserTests: XCTestCase {
     private let feedURL = URL(string: "https://example.com/feed.xml")!
 
+    func testReaderRemovesExactDuplicateHeadlineFromFeedBody() {
+        let body = "Introductory paragraph.\n\nDIREKT\n\nDirektrapport om USA och Israels nya anfall mot Iran\n\nArticle body continues."
+        let result = NewsiReaderText.removingDuplicateHeadline(
+            from: body,
+            title: "Direktrapport om USA och Israels nya anfall mot Iran"
+        )
+
+        XCTAssertTrue(result.contains("Introductory paragraph."))
+        XCTAssertTrue(result.contains("DIREKT"))
+        XCTAssertTrue(result.contains("Article body continues."))
+        XCTAssertFalse(result.contains("Direktrapport om USA och Israels nya anfall mot Iran"))
+    }
+
+    func testReaderHeadlineDeduplicationIgnoresPunctuationAndCase() {
+        let result = NewsiReaderText.removingDuplicateHeadline(
+            from: "A short intro.\n\nHOW TO: Make it work!\n\nMore text.",
+            title: "How to Make it work"
+        )
+
+        XCTAssertFalse(result.localizedCaseInsensitiveContains("HOW TO: Make it work!"))
+        XCTAssertTrue(result.contains("A short intro."))
+        XCTAssertTrue(result.contains("More text."))
+    }
+
     func testAtomEnclosureIsNotUsedAsArticleLink() {
         let xml = """
         <?xml version="1.0" encoding="utf-8"?>
