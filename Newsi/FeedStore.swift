@@ -197,7 +197,8 @@ final class FeedStore: ObservableObject {
     private let articlesKey = "newsi.articles.v1"
     private let feedsFallbackKey = "newsi.feeds.fileFallback.v1"
     private let articlesFallbackKey = "newsi.articles.fileFallback.v1"
-    private let articleLimit = 500    private let articleLoader: @Sendable (NewsFeed) async -> [NewsArticle]?
+    private let articleLimit = 500
+    private let articleLoader: @Sendable (NewsFeed) async -> [NewsArticle]?
     private var searchIndex: [String: String] = [:]
 
     private var feedsFileURL: URL {
@@ -396,7 +397,8 @@ final class FeedStore: ObservableObject {
         get {
             if let data = defaults.data(forKey: categoriesKey),
                let decoded = try? JSONDecoder().decode([String].self, from: data) { return decoded }
-            return Array(Set(feeds.map { $0.category }))        }
+            return Array(Set(feeds.map { $0.category }))
+        }
         set { defaults.set(try? JSONEncoder().encode(newValue), forKey: categoriesKey) }
     }
 
@@ -595,7 +597,8 @@ final class FeedStore: ObservableObject {
                 let isSyndicatedMatch = !exactMatch && sameSourceMatch == nil
                 let merged = NewsArticle(
                     id: isSyndicatedMatch ? old.id : item.id,
-                    title: item.title, summary: item.summary,                    link: item.link, source: isSyndicatedMatch ? old.source : item.source,
+                    title: item.title, summary: item.summary,
+                    link: item.link, source: isSyndicatedMatch ? old.source : item.source,
                     sourceFeedID: isSyndicatedMatch ? old.sourceFeedID : item.sourceFeedID,
                     publishedAt: item.publishedAt, firstSeenAt: old.firstSeenAt ?? old.publishedAt,
                     imageURL: item.imageURL ?? old.imageURL,
@@ -774,7 +777,6 @@ final class RSSParser: NSObject, XMLParserDelegate {
               ["rss", "feed", "rdf:rdf", "rdf"].contains(delegate.rootElement) else { return nil }
         return delegate.items
     }
-
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
         let name = (qName ?? elementName).lowercased()
         elementStack.append(name)
@@ -794,7 +796,8 @@ final class RSSParser: NSObject, XMLParserDelegate {
         if insideItem && (name == "media:content" || name == "enclosure") {
             if let url = attributeDict["url"] ?? attributeDict["href"],
                Self.isImageAttachment(url, type: attributeDict["type"], medium: attributeDict["medium"]) {
-                current["image"] = url            }
+                current["image"] = url
+            }
         }
         if insideItem && name == "link" {
             if let href = attributeDict["href"] {
@@ -994,3 +997,15 @@ final class OPMLParser: NSObject, XMLParserDelegate {
         guard elementName.lowercased() == "outline" else { return }
         guard let wasFolder = outlineIsFolder.popLast() else { return }
         if wasFolder, !folderStack.isEmpty {
+            folderStack.removeLast()
+        }
+    }
+
+    private func attribute(_ name: String, in attributes: [String: String]) -> String? {
+        attributes.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
+    }
+
+    func parser(_ parser: XMLParser, validationErrorOccurred validationError: Error) {
+        invalid += 1
+    }
+}
